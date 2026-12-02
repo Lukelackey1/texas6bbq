@@ -1,0 +1,56 @@
+{
+  "base": "main",
+  "overnight": {
+    "slots": 2
+  },
+  "setup": [],
+  "shared": [],
+  "locked": [],
+  "never": [],
+  "screens": {
+    "shell": {
+      "label": "Shared shell",
+      "note": "Site config, hosting and the kit. One task at a time.",
+      "paths": [
+        "CNAME",
+        ".nojekyll",
+        "assets/config.js",
+        ".github/**",
+        ".studio/**",
+        ".claude/**",
+        "CLAUDE.md",
+        "README.md",
+        ".gitignore"
+      ]
+    },
+    "site": {
+      "label": "Website",
+      "paths": [
+        "index.html",
+        "assets/site.js",
+        "img/**"
+      ]
+    },
+    "admin": {
+      "label": "Admin editor",
+      "paths": [
+        "admin/**",
+        "assets/editor.js"
+      ]
+    },
+    "database": {
+      "label": "Database",
+      "note": "Supabase migrations and edge functions.",
+      "paths": [
+        "supabase/**"
+      ]
+    }
+  },
+  "tests": [],
+  "checks": [
+    {
+      "name": "syntax",
+      "run": "for f in assets/*.js admin/*.js; do node --check \"$f\" || exit 1; done"
+    }
+  ]
+}
