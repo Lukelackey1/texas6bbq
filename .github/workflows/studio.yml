@@ -1,0 +1,44 @@
+# Studio: the checks every pull request gets, so "done" is the same thing for agents and people.
+# Installed from the Studio kit (github.com/Lukelackey1/process-flow-builder).
+#   checks  node .studio/check.mjs --strict (every test file plus studio.json "checks")
+# Screens never block a pull request: they're a map, and sessions on the same screen say so to each other.
+name: Studio
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: studio-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          # npm's cache needs a lockfile: a repo without one (a static site) goes without rather than failing here.
+          cache: ${{ hashFiles('package-lock.json', 'npm-shrinkwrap.json') != '' && 'npm' || '' }}
+      # A repo whose own CI runs its checks ("ci": false) has nothing to run here: no install for nothing. A check that
+      # only waits on what the steps below install (node_modules, deno) runs once they have.
+      - name: What runs here
+        id: plan
+        run: |
+          if node .studio/check.mjs --list | grep -qE '^run|\(needs '; then echo "any=true" >> "$GITHUB_OUTPUT"; else echo "any=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: denoland/setup-deno@v2
+        if: steps.plan.outputs.any == 'true' && hashFiles('deno.lock', 'deno.json', 'supabase/functions/**/*.test.ts') != ''
+        with:
+          deno-version: v2.x
+      - name: Install
+        if: steps.plan.outputs.any == 'true' && hashFiles('package-lock.json', 'npm-shrinkwrap.json') != ''
+        run: npm ci --no-audit --no-fund
+      - name: Studio check
+        run: node .studio/check.mjs --strict

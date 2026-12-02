@@ -1,0 +1,2 @@
+# Tests that fail on the base branch too: one path per line, then # and why.
+# check.mjs reports them without blocking. Delete a line once the test passes; never add one to get green.
