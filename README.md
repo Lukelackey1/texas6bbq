@@ -14,6 +14,8 @@ Website for Texas 6 BBQ, a family owned and operated BBQ caterer in Waco, TX (Ca
 | Menu & prices | `menu_items` table | Meats: whole / half / per-lb. Sides: pan price. Drives both the menu and the estimate builder. |
 | Carousel | `media` table + `media` storage bucket | Admin uploads resize photos to 1600 px and grab a poster frame for videos. |
 | Facebook | `fb_posts` table, `fb-sync` function | Synced hourly by `pg_cron`. Until a Page token is set, the site shows Facebook's Page Plugin widget instead. |
+| Added sections | `sections` table | **+ Add a section** in edit mode. New sections start as drafts that only admins see; **Publish to the site** makes them public. The food truck story starts here as a draft. |
+| Reviews | `reviews` table | Anyone can send one from the Reviews form; it arrives as *Waiting for approval* in edit mode and shows on the site once approved. Admins can also add reviews themselves. |
 | Admins | `admins` table, `manage-admins` function | Only emails in `admins` can write (enforced by row level security). |
 
 ## Reading prices from posts and flyers

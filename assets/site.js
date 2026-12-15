@@ -230,6 +230,54 @@
     grid.hidden = false; embed.hidden = true; $('fbMore').hidden = false;
   }
 
+  /* ---------- Sections added from edit mode ---------- */
+  // Each is a label, heading, story and optional photo. Drafts only reach the page in edit mode.
+  function sectionHTML(x, i) {
+    return '<section class="xsec' + (i % 2 ? ' alt' : '') + (x.photo_url ? '' : ' no-pic') + '" id="s-' + esc(String(x.id).slice(0, 8)) + '" data-sid="' + esc(x.id) + '"><div class="wrap">' +
+      '<div class="xs-copy"><span class="label eyebrow" data-sf="label">' + esc(x.label) + '</span>' +
+      '<h2 class="h2" data-sf="heading">' + esc(x.heading) + '</h2>' +
+      '<div class="xs-body" data-sf="body">' + rich(x.body) + '</div></div>' +
+      (x.photo_url ? '<figure class="xs-pic"><img src="' + esc(x.photo_url) + '" alt="' + esc(x.heading) + '" loading="lazy"></figure>' : '') +
+      '</div></section>';
+  }
+  function renderSections(list) {
+    $('customSections').innerHTML = (list || []).map(sectionHTML).join('');
+  }
+
+  /* ---------- Reviews ---------- */
+  function reviewHTML(r) {
+    var n = Math.max(1, Math.min(5, Number(r.stars) || 5));
+    return '<figure class="rv-card" data-rid="' + esc(r.id) + '"><div class="stars" aria-label="' + n + ' out of 5 stars">' + '★★★★★'.slice(0, n) + '<span style="opacity:.25">' + '★★★★★'.slice(n) + '</span></div>' +
+      '<blockquote data-rf="body">' + rich(r.body) + '</blockquote>' +
+      '<figcaption><span data-rf="name">' + esc(r.name) + '</span>' + (r.event ? ' · <span data-rf="event">' + esc(r.event) + '</span>' : '') + '</figcaption></figure>';
+  }
+  function renderReviews(list) {
+    var g = $('rvList'); list = list || [];
+    g.innerHTML = list.map(reviewHTML).join(''); g.hidden = !list.length;
+  }
+  $('rvForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = e.target, msg = $('rvMsg'), btn = f.querySelector('button[type="submit"]');
+    if (document.body.classList.contains('editing')) return;
+    if (f.querySelector('input[name="website"]').value) return; // filled in by a bot
+    var row = { name: $('rvName').value.trim(), event: $('rvEvent').value.trim(), body: $('rvBody').value.trim(), stars: Number((f.querySelector('input[name="stars"]:checked') || {}).value || 5) };
+    if (!row.name) { msg.textContent = 'Please add your name.'; return $('rvName').focus(); }
+    if (row.body.length < 3) { msg.textContent = 'Please write a few words about the food.'; return $('rvBody').focus(); }
+    if (!CFG.supabaseUrl) { msg.textContent = 'Reviews can’t be sent right now. Please try again later.'; return; }
+    btn.disabled = true; msg.textContent = 'Sending…';
+    fetch(CFG.supabaseUrl + '/rest/v1/reviews', {
+      method: 'POST',
+      headers: { apikey: CFG.supabaseAnonKey, Authorization: 'Bearer ' + CFG.supabaseAnonKey, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify(row)
+    }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      [].forEach.call(f.querySelectorAll('.rv-stars,.two,label[for="rvBody"],.rv-send'), function (el) { el.hidden = true; });
+      $('rvThanks').hidden = false;
+    }).catch(function () {
+      btn.disabled = false; msg.textContent = 'That didn’t send. Please try again, or text Casey at ' + state.phone + '.';
+    });
+  });
+
   /* ---------- Text from the admin portal ---------- */
   function applyText(map) {
     if (Object.prototype.hasOwnProperty.call(map, 'special_heading')) $('special').hidden = !String(map.special_heading).trim();
@@ -279,6 +327,8 @@
       $('reelTrack').innerHTML = rows.map(slideHTML).join('');
       initReel();
     }).catch(function () {});
+    get('sections?select=*&status=eq.live&order=sort.asc,created_at.asc').then(renderSections).catch(function () {});
+    get('reviews?select=id,name,event,body,stars,created_at&status=eq.approved&order=created_at.desc&limit=24').then(renderReviews).catch(function () {});
     get('fb_posts?select=*&hidden=eq.false&order=created_time.desc&limit=6').then(renderPosts).catch(function () {});
   }
 
@@ -287,6 +337,7 @@
     state: state, esc: esc, rich: rich, money: money,
     renderMenu: renderMenu, renderEstimate: renderEstimate, buildEstimate: buildEstimate,
     initReel: initReel, slideHTML: slideHTML, applyText: applyText, renderPosts: renderPosts,
+    sectionHTML: sectionHTML, reviewHTML: reviewHTML,
     currentSlide: function () { var c = document.querySelector('#reelTrack .reel-item.is-current'); var all = [].slice.call(document.querySelectorAll('#reelTrack .reel-item:not([data-copy])')); var id = c && c.getAttribute('data-id'); return Math.max(0, all.findIndex(function (f) { return f.getAttribute('data-id') === id; })); }
   };
 

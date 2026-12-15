@@ -273,8 +273,9 @@ footer .fine{grid-column:1/-1;font-size:.82rem;color:rgba(246,241,234,.5);border
 .fbf-copy h3{font-family:var(--display);font-size:1.6rem;line-height:1.1}
 .fbf-copy p{margin:0;color:var(--pit-soft);max-width:40ch}
 .fbf-pics{display:grid;grid-template-columns:1.3fr 1fr;grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;height:300px;overflow:hidden}
-.fbf-pics img{width:100%;height:100%;min-height:0;object-fit:cover;border-radius:4px;display:block}
-.fbf-pics img:first-child{grid-row:span 2}
+.fbf-pics figure{margin:0;min-height:0;border-radius:4px;overflow:hidden}
+.fbf-pics figure:first-child{grid-row:span 2}
+.fbf-pics img{width:100%;height:100%;min-height:0;object-fit:cover;display:block}
 @media (max-width:760px){.fb-follow{grid-template-columns:1fr;padding:22px 18px}.fbf-pics{height:220px}}
 .fb-more{margin:28px 0 0;text-align:center}
 @media (max-width:860px){.fb-grid{grid-template-columns:1fr 1fr}}
@@ -299,6 +300,43 @@ footer .fine{grid-column:1/-1;font-size:.82rem;color:rgba(246,241,234,.5);border
 .mtable td small.inl{display:inline;margin-left:6px}
 @media (max-width:760px){.special{grid-template-columns:1fr;padding:22px 18px;gap:20px}}
 
+/* Sections added from edit mode */
+.xsec .wrap{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+.xsec.no-pic .wrap{grid-template-columns:minmax(0,760px)}
+.xsec:nth-of-type(even) .xs-pic{order:-1}
+.xsec.alt{background:var(--paper-2)}
+.xs-copy .h2{margin-bottom:16px}
+.xs-body{color:var(--ink-soft);max-width:58ch}
+.xs-body b{color:var(--ink)}
+.xs-pic{margin:0;border-radius:4px;overflow:hidden}
+.xs-pic img{width:100%;height:auto;display:block}
+@media (max-width:860px){.xsec .wrap{grid-template-columns:1fr;gap:32px}.xs-pic{order:-1}}
+
+/* Reviews */
+.reviews{background:var(--paper-2)}
+.rv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px;margin-bottom:36px}
+.rv-card{background:var(--card);border:1.5px solid var(--rule);border-radius:4px;padding:22px;display:grid;gap:10px;align-content:start;margin:0}
+.rv-card .stars{color:var(--red);font-size:1.1rem}
+.rv-card blockquote{margin:0;font-size:1.02rem}
+.rv-card figcaption{font-family:var(--label);font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:.76rem;color:var(--ink-soft)}
+.rv-form{background:var(--card);border:1.5px solid var(--rule);border-radius:4px;padding:24px;display:grid;gap:14px;max-width:720px}
+.rv-form h3{font-family:var(--display);font-size:1.5rem;line-height:1.1}
+.rv-form label{display:grid;gap:6px;font-family:var(--label);font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:.74rem;color:var(--ink-soft)}
+.rv-form input,.rv-form textarea{width:100%;text-transform:none;letter-spacing:0;font-family:var(--body);font-weight:400}
+.rv-form .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:520px){.rv-form .two{grid-template-columns:1fr}.rv-form{padding:18px}}
+.rv-stars{border:0;margin:0;padding:0;min-width:0}
+.rv-stars legend{padding:0;color:var(--ink-soft);margin-bottom:2px}
+.rv-row{display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:2px}
+.rv-stars input{position:absolute;opacity:0;width:1px;height:1px}
+.rv-stars label{font-size:2rem;line-height:1;color:var(--rule);cursor:pointer;letter-spacing:0;padding:2px}
+.rv-stars input:checked~label,.rv-stars label:hover,.rv-stars label:hover~label{color:var(--red)}
+.rv-stars input:focus-visible+label{outline:3px solid var(--red-on-dark);border-radius:4px}
+.rv-hp{position:absolute!important;left:-9999px;width:1px;height:1px;overflow:hidden}
+.rv-send{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+.rv-msg{font-size:.92rem;color:var(--red)}
+.rv-thanks{margin:0;font-weight:700}
+
 .edit-pill{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:40;background:var(--red);color:#fff;font-family:var(--label);font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:.78rem;padding:12px 16px;border-radius:999px;text-decoration:none;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 </style>
 
@@ -306,7 +344,7 @@ footer .fine{grid-column:1/-1;font-size:.82rem;color:rgba(246,241,234,.5);border
 <body>
 <nav class="nav"><div class="wrap">
   <a class="brand" href="#" aria-label="Texas 6 BBQ home"><img class="tx6" src="img/tx6-icon.svg" width="107" height="104" alt=""><span class="brand-name">Texas 6 BBQ</span></a>
-  <ul><li><a href="#menu">Menu</a></li><li><a href="#owners">About</a></li><li><a href="#facebook">Latest</a></li><li><a href="#contact">Contact</a></li></ul>
+  <ul><li><a href="#menu">Menu</a></li><li><a href="#owners">About</a></li><li><a href="#reviews">Reviews</a></li><li><a href="#facebook">Latest</a></li><li><a href="#contact">Contact</a></li></ul>
   <a class="btn red" href="#estimate">Get <span class="long">an </span>estimate</a>
 </div></nav>
 
@@ -451,6 +489,34 @@ footer .fine{grid-column:1/-1;font-size:.82rem;color:rgba(246,241,234,.5);border
     </div>
   </section>
 
+  <div id="customSections"></div>
+
+  <section class="reviews" id="reviews">
+    <div class="wrap">
+      <div class="head"><div><span class="label eyebrow" data-edit="reviews_label" data-label="Reviews label" data-section="Reviews">Reviews</span><h2 class="h2" data-edit="reviews_heading" data-label="Reviews heading" data-section="Reviews">What folks are saying</h2></div>
+        <p data-edit="reviews_intro" data-label="Reviews intro" data-section="Reviews" data-multiline>Real words from people we’ve cooked for.</p></div>
+      <div class="rv-grid" id="rvList" hidden></div>
+      <form class="rv-form" id="rvForm" novalidate>
+        <h3 data-edit="reviews_form_heading" data-label="Review form heading" data-section="Reviews">Ate with us? Leave a review</h3>
+        <fieldset class="rv-stars"><legend class="label">Your rating</legend><div class="rv-row">
+          <input type="radio" name="stars" id="rs5" value="5" checked><label for="rs5" title="5 stars">★</label>
+          <input type="radio" name="stars" id="rs4" value="4"><label for="rs4" title="4 stars">★</label>
+          <input type="radio" name="stars" id="rs3" value="3"><label for="rs3" title="3 stars">★</label>
+          <input type="radio" name="stars" id="rs2" value="2"><label for="rs2" title="2 stars">★</label>
+          <input type="radio" name="stars" id="rs1" value="1"><label for="rs1" title="1 star">★</label>
+        </div></fieldset>
+        <div class="two">
+          <label for="rvName">Your name<input id="rvName" name="name" maxlength="80" autocomplete="name" required></label>
+          <label for="rvEvent">What we cooked for<input id="rvEvent" name="event" maxlength="120" placeholder="Optional, like “Graduation party”"></label>
+        </div>
+        <label for="rvBody">Your review<textarea id="rvBody" name="body" maxlength="1500" required></textarea></label>
+        <label class="rv-hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
+        <div class="rv-send"><button class="btn red" type="submit">Send review</button><span class="rv-msg" id="rvMsg" role="status"></span></div>
+        <p class="rv-thanks" id="rvThanks" data-edit="reviews_thanks" data-label="Message after someone sends a review" data-section="Reviews" data-multiline hidden>Thank you! Your review will show up here once Casey or Jammie read it.</p>
+      </form>
+    </div>
+  </section>
+
   <section class="fb on-dark" id="facebook">
     <div class="wrap">
       <div class="head"><div><span class="label eyebrow" data-edit="fb_label" data-label="Facebook label" data-section="Facebook">Latest from Facebook</span><h2 class="h2" data-edit="fb_heading" data-label="Facebook section heading" data-section="Facebook">Fresh off the pit</h2></div>
@@ -459,14 +525,14 @@ footer .fine{grid-column:1/-1;font-size:.82rem;color:rgba(246,241,234,.5);border
       <div class="fb-follow" id="fbEmbed">
         <div class="fbf-copy">
           <img class="fbf-logo" src="img/logo-hi.jpg" width="360" height="360" alt="">
-          <h3>Texas 6 on Facebook</h3>
-          <p>New specials, pickup times and what came off the smoker this week go up on Facebook first.</p>
+          <h3 data-edit="fb_card_heading" data-label="Facebook card heading" data-section="Facebook">Texas 6 on Facebook</h3>
+          <p data-edit="fb_card_text" data-label="Facebook card text" data-section="Facebook" data-multiline>New specials, pickup times and what came off the smoker this week go up on Facebook first.</p>
           <a class="btn red" data-bind-href="facebook_url" href="https://www.facebook.com/profile.php?id=100092064403815" target="_blank" rel="noopener">See the latest posts</a>
         </div>
-        <div class="fbf-pics" aria-hidden="true">
-          <img src="img/brisket-sliced.jpg" alt="" loading="lazy" width="1200" height="900">
-          <img src="img/butts-pit.jpg" alt="" loading="lazy" width="1050" height="1400">
-          <img src="img/ribs-smoke.jpg" alt="" loading="lazy" width="1400" height="1050">
+        <div class="fbf-pics">
+          <figure data-photo="fb_photo_1"><img data-img="fb_photo_1" src="img/brisket-sliced.jpg" alt="" loading="lazy" width="1200" height="900"></figure>
+          <figure data-photo="fb_photo_2"><img data-img="fb_photo_2" src="img/butts-pit.jpg" alt="" loading="lazy" width="1050" height="1400"></figure>
+          <figure data-photo="fb_photo_3"><img data-img="fb_photo_3" src="img/ribs-smoke.jpg" alt="" loading="lazy" width="1400" height="1050"></figure>
         </div>
       </div>
       <p class="fb-more" id="fbMore" hidden><a class="btn line" data-bind-href="facebook_url" href="https://www.facebook.com/profile.php?id=100092064403815" target="_blank" rel="noopener">Follow Texas 6 on Facebook</a></p>
@@ -502,7 +568,7 @@ True Texas smoked BBQ.</p></div>
   <div class="f-serve"><span class="label">Serving</span><p>Waco, Texas</p><p><a href="https://www.facebook.com/profile.php?id=100092064403815">Facebook</a></p></div>
   <div class="fine">© 2026 Texas 6 BBQ · Waco, TX</div>
 </div></footer>
-<script src="assets/config.js?v=1793819795"></script>
-<script src="assets/site.js?v=1793819795"></script>
+<script src="assets/config.js?v=1797000000"></script>
+<script src="assets/site.js?v=1797000000"></script>
 </body>
 </html>

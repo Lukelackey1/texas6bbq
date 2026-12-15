@@ -60,7 +60,20 @@
     '.mtable tr.e-toolrow .e-tools{margin-top:0}',
     '.mtable tr.e-hid{display:none}',
     '.mtable.show-hidden tr.e-hid{display:table-row}',
-    '.e-hidtoggle{margin:10px 0 0 6px}'
+    '.e-hidtoggle{margin:10px 0 0 6px}',
+    '.xsec.e-draft{outline:3px dashed #c8302c;outline-offset:-10px}',
+    '.e-on .xsec [data-sf]{outline:1.5px dashed rgba(200,48,44,.55);outline-offset:3px;border-radius:2px;cursor:text;min-width:4ch;display:inline-block}',
+    '.e-on .xsec .xs-body[data-sf],.e-on .xsec h2[data-sf]{display:block}',
+    '.e-on .xsec [data-sf]:focus{outline:2px solid #c8302c;background:rgba(200,48,44,.08)}',
+    '.xs-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:18px}',
+    '.xs-tools label.e-mini{display:inline-flex;align-items:center;cursor:pointer}',
+    '.e-addsec{display:flex;justify-content:center;padding:28px 16px;border-top:1.5px dashed rgba(200,48,44,.4);border-bottom:1.5px dashed rgba(200,48,44,.4)}',
+    '.e-on .rv-card [data-rf]{outline:1.5px dashed rgba(200,48,44,.55);outline-offset:2px;border-radius:2px;cursor:text;min-width:3ch;display:inline-block}',
+    '.e-on .rv-card blockquote[data-rf]{display:block}',
+    '.rv-card.e-pending{border-color:#c8302c;border-style:dashed}',
+    '.rv-card.e-off{opacity:.55}',
+    '.rv-card select{padding:4px 6px;font-size:.8rem}',
+    '.rv-form.e-locked button[type=submit]{opacity:.4;pointer-events:none}'
   ].join('\n');
   document.head.appendChild(css);
 
@@ -94,7 +107,7 @@
   }
 
   /* ---------- Boot ---------- */
-  var text = {}, menu = [], media = [];
+  var text = {}, menu = [], media = [], sections = [], reviews = [];
   (async function boot() {
     var s = await sb.auth.getSession();
     if (!s.data.session) { location.replace('admin/?next=edit'); return; }
@@ -104,8 +117,11 @@
       sb.from('site_text').select('key,value'),
       sb.from('menu_items').select('*').order('category').order('sort'),
       sb.from('media').select('*').order('sort').order('created_at'),
-      sb.from('price_suggestions').select('id', { count: 'exact', head: true }).eq('status', 'pending')
+      sb.from('price_suggestions').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+      sb.from('sections').select('*').order('sort').order('created_at'),
+      sb.from('reviews').select('*').order('created_at', { ascending: false })
     ]);
+    sections = r[4].data || []; reviews = r[5].data || [];
     (r[0].data || []).forEach(function (t) { text[t.key] = t.value; });
     menu = r[1].data || []; media = r[2].data || [];
     T6.applyText(text);
@@ -116,6 +132,10 @@
     renderMedia(0);
     decorateBanner();
     decoratePhotos();
+    renderSections();
+    renderReviews();
+    var waiting = reviews.filter(function (x) { return x.status === 'pending' && x.source === 'site'; }).length;
+    if (waiting) setTimeout(function () { toast(waiting + ' new review' + (waiting === 1 ? '' : 's') + ' waiting for you under Reviews.'); }, 800);
     var fb = document.querySelector('#facebook .wrap');
     if (fb) fb.insertAdjacentHTML('beforeend', '<p class="e-note">Facebook posts, flyer price reading and the admin password are under Settings.</p>');
     try { if (!localStorage.getItem('t6EditTip')) showTip(); } catch (e) { showTip(); }
@@ -454,4 +474,141 @@
     }
     if (added) { renderMedia(media.length - 1); toast(added === 1 ? 'Added at the end. Tap “Add a caption” to label it.' : added + ' added at the end.'); }
   }
+  /* ---------- Sections (add your own; drafts stay hidden until published) ---------- */
+  var secArea = $('customSections');
+  secArea.insertAdjacentHTML('afterend', '<div class="e-addsec"><button class="e-btn red" type="button" id="eAddSec">+ Add a section</button></div>');
+  function renderSections() {
+    secArea.innerHTML = sections.map(function (x, i) {
+      var html = T6.sectionHTML(Object.assign({}, x, { photo_url: x.photo_url || '' }), i);
+      var draft = x.status !== 'live';
+      var tools = '<div class="xs-tools">' +
+        (draft ? '<span class="e-tag">Draft · only admins see this</span><button class="e-mini" type="button" data-sact="publish">Publish to the site</button>'
+               : '<span class="e-tag">Live on the site</span><button class="e-mini" type="button" data-sact="draft">Back to draft</button>') +
+        '<button class="e-mini" type="button" data-sact="up"' + (i === 0 ? ' disabled' : '') + ' aria-label="Move up">↑</button>' +
+        '<button class="e-mini" type="button" data-sact="down"' + (i === sections.length - 1 ? ' disabled' : '') + ' aria-label="Move down">↓</button>' +
+        '<label class="e-mini">' + (x.photo_url ? 'Replace photo' : 'Add a photo') + '<input type="file" accept="image/*" hidden></label>' +
+        (x.photo_url ? '<button class="e-mini danger" type="button" data-sact="nophoto">Remove photo</button>' : '') +
+        '<button class="e-mini danger" type="button" data-sact="delete">Delete section</button></div>';
+      html = html.replace('<section class="xsec', '<section class="xsec' + (draft ? ' e-draft' : ''));
+      return html.replace('</div><figure', tools + '</div><figure').replace(/<\/div><\/div><\/section>$/, tools + '</div></div></section>');
+    }).join('');
+    secArea.querySelectorAll('[data-sf]').forEach(function (el) {
+      var f = el.getAttribute('data-sf');
+      el.setAttribute('data-ph', f === 'label' ? 'Small label' : f === 'heading' ? 'Heading' : 'Tell the story here');
+      editable(el, f === 'body');
+    });
+  }
+  function secOf(el) { var s = el.closest('[data-sid]'); return s && sections.find(function (x) { return x.id === s.getAttribute('data-sid'); }); }
+  secArea.addEventListener('focusout', function (e) {
+    var el = e.target, f = el.getAttribute && el.getAttribute('data-sf'); if (!f) return;
+    var x = secOf(el); if (!x) return;
+    var v = f === 'body' ? readText(el) : el.textContent.trim();
+    if (v === (x[f] || '')) return;
+    x[f] = v; if (f === 'body') el.innerHTML = T6.rich(v);
+    var patch = {}; patch[f] = v;
+    save(sb.from('sections').update(patch).eq('id', x.id), x.status === 'live' ? 'Saved.' : 'Saved to the draft.');
+  });
+  secArea.addEventListener('change', async function (e) {
+    var file = e.target.files && e.target.files[0]; if (!file) return; e.target.value = '';
+    var x = secOf(e.target); if (!x) return;
+    toast('Uploading…');
+    try {
+      var ph = await preparePhoto(file), path = 'site/section-' + x.id + '-' + uuid() + '.' + ph.ext;
+      var up = await sb.storage.from('media').upload(path, ph.blob, { contentType: ph.type, upsert: true }); if (up.error) throw up.error;
+      x.photo_url = sb.storage.from('media').getPublicUrl(path).data.publicUrl;
+      await save(sb.from('sections').update({ photo_url: x.photo_url }).eq('id', x.id), 'Photo added.');
+      renderSections();
+    } catch (err) { toast('Couldn’t add the photo: ' + (err.message || err), true); }
+  });
+  secArea.addEventListener('click', async function (e) {
+    var b = e.target.closest('button[data-sact]'); if (!b) return;
+    var x = secOf(b), act = b.dataset.sact, i = sections.indexOf(x);
+    if (act === 'publish' || act === 'draft') {
+      x.status = act === 'publish' ? 'live' : 'draft';
+      await save(sb.from('sections').update({ status: x.status }).eq('id', x.id), act === 'publish' ? 'Published. Everyone can see this section now.' : 'Back to draft. Hidden from the site.');
+    } else if (act === 'nophoto') {
+      x.photo_url = ''; await save(sb.from('sections').update({ photo_url: '' }).eq('id', x.id), 'Photo removed.');
+    } else if (act === 'delete') {
+      if (!armed(b, 'Tap to delete')) return;
+      await save(sb.from('sections').delete().eq('id', x.id), 'Section deleted.');
+      sections.splice(i, 1);
+    } else {
+      var j = i + (act === 'up' ? -1 : 1); if (j < 0 || j >= sections.length) return;
+      sections.splice(i, 1); sections.splice(j, 0, x);
+      sections.forEach(function (y, k) { y.sort = k; });
+      await save(Promise.all(sections.map(function (y) { return sb.from('sections').update({ sort: y.sort }).eq('id', y.id); })).then(function (rs) { return rs.find(function (r) { return r.error; }) || {}; }), 'Order saved.');
+    }
+    renderSections();
+  });
+  $('eAddSec').addEventListener('click', async function () {
+    var row = { id: uuid(), label: 'New section', heading: 'Your heading here', body: 'Tell the story here.', photo_url: '', status: 'draft', sort: sections.length ? Math.max.apply(null, sections.map(function (y) { return y.sort || 0; })) + 1 : 0 };
+    await save(sb.from('sections').insert(row));
+    sections.push(row); renderSections();
+    var h = secArea.querySelector('[data-sid="' + row.id + '"] [data-sf="heading"]');
+    if (h) { h.scrollIntoView({ block: 'center' }); h.focus(); document.execCommand('selectAll', false, null); }
+    toast('Added as a draft. Type over the words, then tap “Publish to the site”.');
+  });
+
+  /* ---------- Reviews ---------- */
+  var rvList = $('rvList'), rvForm = $('rvForm');
+  rvForm.classList.add('e-locked');
+  $('rvThanks').hidden = false;
+  rvForm.insertAdjacentHTML('beforeend', '<p class="e-note">The form is switched off while you edit. The line above is what people see after they send a review.</p>');
+  rvList.insertAdjacentHTML('beforebegin', '<div class="e-tools" style="margin:0 0 16px"><button class="e-btn red" type="button" id="eAddRv">+ Add a review</button></div>');
+  var order = { pending: 0, approved: 1, hidden: 2 };
+  function renderReviews() {
+    var list = reviews.slice().sort(function (a, c) { return order[a.status] - order[c.status] || (a.created_at < c.created_at ? 1 : -1); });
+    rvList.hidden = false;
+    rvList.innerHTML = list.map(function (r) {
+      var html = T6.reviewHTML(Object.assign({}, r, { event: r.event || ' ' }));
+      var tag = r.status === 'pending' ? '<span class="e-tag">Waiting for approval</span>' : r.status === 'hidden' ? '<span class="e-tag">Hidden</span>' : '<span class="e-tag">On the site</span>';
+      var stars = '<select data-ract="stars" aria-label="Stars">' + [5, 4, 3, 2, 1].map(function (n) { return '<option value="' + n + '"' + (n === r.stars ? ' selected' : '') + '>' + n + ' ★</option>'; }).join('') + '</select>';
+      var btns = '<div class="e-tools">' + tag + stars +
+        (r.status !== 'approved' ? '<button class="e-mini" type="button" data-ract="approve">' + (r.status === 'pending' ? 'Approve' : 'Show') + '</button>' : '<button class="e-mini" type="button" data-ract="hide">Hide</button>') +
+        '<button class="e-mini danger" type="button" data-ract="delete">Delete</button></div>';
+      return html.replace('class="rv-card"', 'class="rv-card' + (r.status === 'pending' ? ' e-pending' : r.status === 'hidden' ? ' e-off' : '') + '"').replace(/<\/figure>$/, btns + '</figure>');
+    }).join('') || '<p class="e-note">No reviews yet. Ones people send from the form below show up here for you to approve.</p>';
+    rvList.querySelectorAll('[data-rf]').forEach(function (el) {
+      var f = el.getAttribute('data-rf');
+      el.setAttribute('data-ph', f === 'event' ? 'What we cooked for' : f === 'name' ? 'Name' : 'Review');
+      if (f === 'event' && !el.textContent.trim()) el.textContent = '';
+      editable(el, f === 'body');
+    });
+  }
+  function rvOf(el) { var c = el.closest('[data-rid]'); return c && reviews.find(function (x) { return x.id === c.getAttribute('data-rid'); }); }
+  rvList.addEventListener('focusout', function (e) {
+    var el = e.target, f = el.getAttribute && el.getAttribute('data-rf'); if (!f) return;
+    var r = rvOf(el); if (!r) return;
+    var v = f === 'body' ? readText(el) : el.textContent.trim();
+    if (v === (r[f] || '')) return;
+    if ((f === 'name' || f === 'body') && !v) { el.innerHTML = T6.rich(r[f]); return toast('A review needs a name and some words.', true); }
+    r[f] = v; var patch = {}; patch[f] = v;
+    save(sb.from('reviews').update(patch).eq('id', r.id), 'Saved.');
+  });
+  rvList.addEventListener('change', function (e) {
+    if (e.target.dataset.ract !== 'stars') return;
+    var r = rvOf(e.target); r.stars = Number(e.target.value);
+    save(sb.from('reviews').update({ stars: r.stars }).eq('id', r.id), 'Saved.').then(renderReviews);
+  });
+  rvList.addEventListener('click', async function (e) {
+    var b = e.target.closest('button[data-ract]'); if (!b) return;
+    var r = rvOf(b), act = b.dataset.ract;
+    if (act === 'delete') {
+      if (!armed(b, 'Tap to delete')) return;
+      await save(sb.from('reviews').delete().eq('id', r.id), 'Review deleted.');
+      reviews = reviews.filter(function (x) { return x !== r; });
+    } else {
+      r.status = act === 'approve' ? 'approved' : 'hidden';
+      await save(sb.from('reviews').update({ status: r.status }).eq('id', r.id), act === 'approve' ? 'Approved. It’s on the site now.' : 'Hidden from the site.');
+    }
+    renderReviews();
+  });
+  $('eAddRv').addEventListener('click', async function () {
+    var row = { id: uuid(), name: 'Customer name', event: '', body: 'Paste or type the review here.', stars: 5, status: 'pending', source: 'admin', created_at: new Date().toISOString() };
+    await save(sb.from('reviews').insert(row));
+    reviews.unshift(row); renderReviews();
+    var el = rvList.querySelector('[data-rid="' + row.id + '"] [data-rf="body"]');
+    if (el) { el.focus(); document.execCommand('selectAll', false, null); }
+    toast('Type the review and the name, then tap Approve.');
+  });
 })();
