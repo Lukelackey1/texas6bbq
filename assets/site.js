@@ -360,18 +360,49 @@
       '<blockquote data-rf="body">' + rich(r.body) + '</blockquote>' +
       '<figcaption><span data-rf="name">' + esc(r.name) + '</span>' + (r.event ? ' · <span data-rf="event">' + esc(r.event) + '</span>' : '') + '</figcaption></figure>';
   }
+  // Approved reviews sit in a carousel that moves on by itself every few seconds. It pauses while
+  // someone is hovering, touching or using the keyboard on it, and when they prefer less motion.
+  var rv = { timer: 0, idle: 0 };
+  function rvStep() { var c = $('rvList').children; return c.length > 1 ? c[1].offsetLeft - c[0].offsetLeft : ($('rvList').clientWidth || 1); }
+  function rvPages() { var g = $('rvList'), n = g.children.length, per = Math.max(1, Math.round(g.clientWidth / rvStep())); return Math.max(1, n - per + 1); }
+  function rvIndex() { return Math.round($('rvList').scrollLeft / rvStep()); }
+  function rvGo(i) { var n = rvPages(); i = ((i % n) + n) % n; $('rvList').scrollTo({ left: i * rvStep() }); }
+  function rvDots() {
+    var n = rvPages(), d = $('rvDots'), cur = Math.min(rvIndex(), n - 1);
+    if (d.children.length !== n) d.innerHTML = Array.apply(null, Array(n)).map(function (_, i) { return '<button type="button" aria-label="Show review ' + (i + 1) + '"></button>'; }).join('');
+    [].forEach.call(d.children, function (b, i) { b.setAttribute('aria-current', i === cur ? 'true' : 'false'); });
+    document.querySelector('.rv-nav').hidden = n < 2;
+  }
+  function rvPause(ms) { rv.idle = Date.now() + (ms || 8000); }
+  function rvTick() {
+    if (document.hidden || Date.now() < rv.idle || document.body.classList.contains('editing')) return;
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (rvPages() > 1) rvGo(rvIndex() + 1);
+  }
+  (function () {
+    var car = $('rvCarousel'), g = $('rvList'), raf = 0;
+    $('rvPrev').addEventListener('click', function () { rvPause(); rvGo(rvIndex() - 1); });
+    $('rvNext').addEventListener('click', function () { rvPause(); rvGo(rvIndex() + 1); });
+    $('rvDots').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { rvPause(); rvGo([].indexOf.call(b.parentNode.children, b)); } });
+    g.addEventListener('scroll', function () { cancelAnimationFrame(raf); raf = requestAnimationFrame(rvDots); });
+    ['mouseenter', 'focusin', 'touchstart'].forEach(function (ev) { car.addEventListener(ev, function () { rvPause(600000); }, { passive: true }); });
+    ['mouseleave', 'focusout', 'touchend'].forEach(function (ev) { car.addEventListener(ev, function () { rvPause(); }, { passive: true }); });
+    window.addEventListener('resize', rvDots);
+    rv.timer = setInterval(rvTick, 6000);
+  })();
   function renderReviews(list) {
     var g = $('rvList'); list = list || [];
-    g.innerHTML = list.map(reviewHTML).join(''); g.hidden = !list.length;
+    g.innerHTML = list.map(reviewHTML).join(''); $('rvCarousel').hidden = !list.length;
+    g.scrollLeft = 0; if (list.length) rvDots();
   }
   $('rvForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var f = e.target, msg = $('rvMsg'), btn = f.querySelector('button[type="submit"]');
     if (document.body.classList.contains('editing')) return;
     if (f.querySelector('input[name="website"]').value) return; // filled in by a bot
-    var row = { name: $('rvName').value.trim(), event: $('rvEvent').value.trim(), body: $('rvBody').value.trim(), stars: Number((f.querySelector('input[name="stars"]:checked') || {}).value || 5) };
-    if (!row.name) { msg.textContent = 'Please add your name.'; return $('rvName').focus(); }
+    var row = { name: $('rvName').value.trim(), body: $('rvBody').value.trim(), stars: Number((f.querySelector('input[name="stars"]:checked') || {}).value || 5) };
     if (row.body.length < 3) { msg.textContent = 'Please write a few words about the food.'; return $('rvBody').focus(); }
+    if (!row.name) { msg.textContent = 'Please add your first name.'; return $('rvName').focus(); }
     if (!CFG.supabaseUrl) { msg.textContent = 'Reviews can’t be sent right now. Please try again later.'; return; }
     btn.disabled = true; msg.textContent = 'Sending…';
     fetch(CFG.supabaseUrl + '/rest/v1/reviews', {
@@ -380,7 +411,7 @@
       body: JSON.stringify(row)
     }).then(function (r) {
       if (!r.ok) throw new Error(r.status);
-      [].forEach.call(f.querySelectorAll('.rv-stars,.two,label[for="rvBody"],.rv-send'), function (el) { el.hidden = true; });
+      [].forEach.call(f.querySelectorAll('.rv-stars,#rvBody,.rv-send'), function (el) { el.hidden = true; });
       $('rvThanks').hidden = false;
     }).catch(function () {
       btn.disabled = false; msg.textContent = 'That didn’t send. Please try again, or text Casey at ' + state.phone + '.';

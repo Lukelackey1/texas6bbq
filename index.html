@@ -380,27 +380,45 @@ footer .fine{grid-column:1/-1;font-size:.82rem;color:rgba(246,241,234,.5);border
 
 /* Reviews */
 .reviews{background:var(--paper-2)}
-.rv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px;margin-bottom:36px}
+.rv-carousel{margin-bottom:40px}
+.rv-track{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 36px)/3);gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;padding:2px;margin:-2px;outline:0}
+.rv-track::-webkit-scrollbar{display:none}
+.rv-track:focus-visible{outline:3px solid var(--red);outline-offset:4px}
+.rv-track .rv-card{scroll-snap-align:start}
+@media (max-width:900px){.rv-track{grid-auto-columns:calc((100% - 18px)/2)}}
+@media (max-width:600px){.rv-track{grid-auto-columns:86%}}
+@media (prefers-reduced-motion:reduce){.rv-track{scroll-behavior:auto}}
+.rv-nav{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:18px}
+.rv-nav[hidden]{display:none}
+.rv-arrow{appearance:none;width:42px;height:42px;border-radius:50%;border:1.5px solid var(--rule);background:var(--card);color:var(--ink);font-size:1.1rem;cursor:pointer;display:grid;place-items:center}
+.rv-arrow:hover,.rv-arrow:focus-visible{border-color:var(--red);color:var(--red)}
+.rv-dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.rv-dots button{appearance:none;border:0;padding:0;width:9px;height:9px;border-radius:50%;background:var(--rule);cursor:pointer}
+.rv-dots button[aria-current="true"]{background:var(--red);width:22px;border-radius:5px}
+body.editing .rv-track{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));overflow:visible}
+body.editing .rv-nav{display:none}
 .rv-card{background:var(--card);border:1.5px solid var(--rule);border-radius:4px;padding:22px;display:grid;gap:10px;align-content:start;margin:0}
 .rv-card .stars{color:var(--red);font-size:1.1rem}
 .rv-card blockquote{margin:0;font-size:1.02rem}
 .rv-card figcaption{font-family:var(--label);font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:.76rem;color:var(--ink-soft)}
-.rv-form{background:var(--card);border:1.5px solid var(--rule);border-radius:4px;padding:24px;display:grid;gap:14px;max-width:720px}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.rv-form{background:var(--card);border:1.5px solid var(--rule);border-radius:4px;padding:24px;display:grid;gap:12px;max-width:640px;margin:0 auto;text-align:center}
 .rv-form h3{font-family:var(--display);font-size:1.5rem;line-height:1.1}
-.rv-form label{display:grid;gap:6px;font-family:var(--label);font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:.74rem;color:var(--ink-soft)}
-.rv-form input,.rv-form textarea{width:100%;text-transform:none;letter-spacing:0;font-family:var(--body);font-weight:400}
-.rv-form .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media (max-width:520px){.rv-form .two{grid-template-columns:1fr}.rv-form{padding:18px}}
+.rv-form input,.rv-form textarea{width:100%;font-family:var(--body);font-weight:400;font-size:1rem}
+.rv-form textarea{min-height:88px;resize:vertical}
+@media (max-width:520px){.rv-form{padding:18px}}
 .rv-stars{border:0;margin:0;padding:0;min-width:0}
-.rv-stars legend{padding:0;color:var(--ink-soft);margin-bottom:2px}
-.rv-row{display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:2px}
+.rv-stars legend{padding:0;color:var(--ink-soft);margin:0 auto 2px;font-size:.74rem}
+.rv-row{display:flex;flex-direction:row-reverse;justify-content:center;gap:4px}
 .rv-stars input{position:absolute;opacity:0;width:1px;height:1px}
-.rv-stars label{font-size:2rem;line-height:1;color:var(--rule);cursor:pointer;letter-spacing:0;padding:2px}
+.rv-stars label{font-size:2.4rem;line-height:1;color:var(--rule);cursor:pointer;padding:2px}
 .rv-stars input:checked~label,.rv-stars label:hover,.rv-stars label:hover~label{color:var(--red)}
 .rv-stars input:focus-visible+label{outline:3px solid var(--red-on-dark);border-radius:4px}
 .rv-hp{position:absolute!important;left:-9999px;width:1px;height:1px;overflow:hidden}
-.rv-send{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+.rv-send{display:grid;grid-template-columns:1fr auto;gap:10px}
+@media (max-width:420px){.rv-send{grid-template-columns:1fr}}
 .rv-msg{font-size:.92rem;color:var(--red)}
+.rv-msg:empty{display:none}
 .rv-thanks{margin:0;font-weight:700}
 
 .edit-pill{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:40;background:var(--red);color:#fff;font-family:var(--label);font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:.78rem;padding:12px 16px;border-radius:999px;text-decoration:none;box-shadow:0 8px 24px rgba(0,0,0,.3)}
@@ -564,23 +582,32 @@ footer .fine{grid-column:1/-1;font-size:.82rem;color:rgba(246,241,234,.5);border
     <div class="wrap">
       <div class="head"><div><span class="label eyebrow" data-edit="reviews_label" data-label="Reviews label" data-section="Reviews">Reviews</span><h2 class="h2" data-edit="reviews_heading" data-label="Reviews heading" data-section="Reviews">What folks are saying</h2></div>
         <p data-edit="reviews_intro" data-label="Reviews intro" data-section="Reviews" data-multiline>Real words from people we’ve cooked for.</p></div>
-      <div class="rv-grid" id="rvList" hidden></div>
+      <div class="rv-carousel" id="rvCarousel" hidden aria-roledescription="carousel" aria-label="Reviews">
+        <div class="rv-track" id="rvList" tabindex="0"></div>
+        <div class="rv-nav">
+          <button class="rv-arrow" type="button" id="rvPrev" aria-label="Previous review">&larr;</button>
+          <div class="rv-dots" id="rvDots"></div>
+          <button class="rv-arrow" type="button" id="rvNext" aria-label="Next review">&rarr;</button>
+        </div>
+      </div>
       <form class="rv-form" id="rvForm" novalidate>
         <h3 data-edit="reviews_form_heading" data-label="Review form heading" data-section="Reviews">Ate with us? Leave a review</h3>
-        <fieldset class="rv-stars"><legend class="label">Your rating</legend><div class="rv-row">
-          <input type="radio" name="stars" id="rs5" value="5" checked><label for="rs5" title="5 stars">★</label>
-          <input type="radio" name="stars" id="rs4" value="4"><label for="rs4" title="4 stars">★</label>
-          <input type="radio" name="stars" id="rs3" value="3"><label for="rs3" title="3 stars">★</label>
-          <input type="radio" name="stars" id="rs2" value="2"><label for="rs2" title="2 stars">★</label>
-          <input type="radio" name="stars" id="rs1" value="1"><label for="rs1" title="1 star">★</label>
+        <fieldset class="rv-stars"><legend class="label">Tap to rate</legend><div class="rv-row">
+          <input type="radio" name="stars" id="rs5" value="5" checked><label for="rs5" title="5 stars"><span class="sr">5 stars</span>★</label>
+          <input type="radio" name="stars" id="rs4" value="4"><label for="rs4" title="4 stars"><span class="sr">4 stars</span>★</label>
+          <input type="radio" name="stars" id="rs3" value="3"><label for="rs3" title="3 stars"><span class="sr">3 stars</span>★</label>
+          <input type="radio" name="stars" id="rs2" value="2"><label for="rs2" title="2 stars"><span class="sr">2 stars</span>★</label>
+          <input type="radio" name="stars" id="rs1" value="1"><label for="rs1" title="1 star"><span class="sr">1 star</span>★</label>
         </div></fieldset>
-        <div class="two">
-          <label for="rvName">Your name<input id="rvName" name="name" maxlength="80" autocomplete="name" required></label>
-          <label for="rvEvent">What we cooked for<input id="rvEvent" name="event" maxlength="120" placeholder="Optional, like “Graduation party”"></label>
-        </div>
-        <label for="rvBody">Your review<textarea id="rvBody" name="body" maxlength="1500" required></textarea></label>
+        <label class="sr" for="rvBody">Your review</label>
+        <textarea id="rvBody" name="body" maxlength="1500" rows="3" required placeholder="What did you have? How was it?"></textarea>
         <label class="rv-hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
-        <div class="rv-send"><button class="btn red" type="submit">Send review</button><span class="rv-msg" id="rvMsg" role="status"></span></div>
+        <div class="rv-send">
+          <label class="sr" for="rvName">Your name</label>
+          <input id="rvName" name="name" maxlength="80" autocomplete="given-name" required placeholder="Your first name">
+          <button class="btn red" type="submit">Send review</button>
+        </div>
+        <span class="rv-msg" id="rvMsg" role="status"></span>
         <p class="rv-thanks" id="rvThanks" data-edit="reviews_thanks" data-label="Message after someone sends a review" data-section="Reviews" data-multiline hidden>Thank you! Your review will show up here once Casey or Jammie read it.</p>
       </form>
     </div>
@@ -639,7 +666,7 @@ True Texas smoked BBQ.</p></div>
   <div class="f-serve"><span class="label">Serving</span><p>Waco, Texas</p><p><a href="https://www.facebook.com/profile.php?id=100092064403815">Facebook</a></p></div>
   <div class="fine">© 2026 Texas 6 BBQ · Waco, TX</div>
 </div></footer>
-<script src="assets/config.js?v=1797400000"></script>
-<script src="assets/site.js?v=1797400000"></script>
+<script src="assets/config.js?v=1797500000"></script>
+<script src="assets/site.js?v=1797500000"></script>
 </body>
 </html>

@@ -838,11 +838,11 @@
   rvForm.classList.add('e-locked');
   $('rvThanks').hidden = false;
   rvForm.insertAdjacentHTML('beforeend', '<p class="e-note">The form is switched off while you edit. The line above is what people see after they send a review.</p>');
-  rvList.insertAdjacentHTML('beforebegin', '<div class="e-tools" style="margin:0 0 16px"><button class="e-btn red" type="button" id="eAddRv">+ Add a review</button></div>');
+  $('rvCarousel').insertAdjacentHTML('beforebegin', '<div class="e-tools" style="margin:0 0 16px"><button class="e-btn red" type="button" id="eAddRv">+ Add a review</button></div>');
   var order = { pending: 0, approved: 1, hidden: 2 };
   function renderReviews() {
     var list = reviews.slice().sort(function (a, c) { return order[a.status] - order[c.status] || (a.created_at < c.created_at ? 1 : -1); });
-    rvList.hidden = false;
+    $('rvCarousel').hidden = false;
     rvList.innerHTML = list.map(function (r) {
       var html = T6.reviewHTML(Object.assign({}, r, { event: r.event || ' ' }));
       var tag = r.status === 'pending' ? '<span class="e-tag">Waiting for approval</span>' : r.status === 'hidden' ? '<span class="e-tag">Hidden</span>' : '<span class="e-tag">On the site</span>';
