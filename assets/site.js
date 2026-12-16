@@ -353,6 +353,38 @@
     });
   }
 
+  /* ---------- Page layout: order of the built-in sections, and which are hidden ---------- */
+  // site_text page_layout = {"order":[...ids],"hidden":[...ids]}. Each section moves together with the
+  // slot of added sections right after it. Hidden ones stay on the page in edit mode, dimmed.
+  var PAGE = ['menu', 'about', 'owners', 'reviews', 'facebook'];
+  state.layout = { order: PAGE.slice(), hidden: [] };
+  function parseLayout(v) {
+    var o; try { o = JSON.parse(v || '{}'); } catch (e) { o = {}; }
+    var order = (Array.isArray(o.order) ? o.order : []).filter(function (id, i, a) { return PAGE.indexOf(id) > -1 && a.indexOf(id) === i; });
+    PAGE.forEach(function (id) { if (order.indexOf(id) < 0) order.push(id); });
+    return { order: order, hidden: (Array.isArray(o.hidden) ? o.hidden : []).filter(function (id) { return PAGE.indexOf(id) > -1; }) };
+  }
+  function isOff(id) { return state.layout.hidden.indexOf(id) > -1; }
+  function applyLayout(lay) {
+    if (lay) state.layout = lay;
+    var main = document.querySelector('#home main'), ed = document.body.classList.contains('editing');
+    state.layout.order.forEach(function (id) {
+      var sec = $(id), slot = document.querySelector('.xs-slot[data-after="' + id + '"]');
+      if (!sec) return;
+      main.appendChild(sec); if (slot) main.appendChild(slot);
+      if (id !== 'reviews') sec.hidden = !ed && isOff(id);
+      sec.classList.toggle('e-sec-off', ed && isOff(id));
+    });
+    // Nav follows the page order; Contact stays last.
+    var ul = document.querySelector('nav.nav ul'), lis = [].slice.call(ul.children), contact = lis.filter(function (li) { return li.querySelector('a[href="#contact"]'); })[0];
+    var target = function (li) { var h = (li.querySelector('a') || {}).getAttribute ? li.querySelector('a').getAttribute('href').slice(1) : ''; return h; };
+    lis.filter(function (li) { return state.layout.order.indexOf(target(li)) > -1; })
+      .sort(function (a, b) { return state.layout.order.indexOf(target(a)) - state.layout.order.indexOf(target(b)); })
+      .forEach(function (li) { ul.insertBefore(li, contact || null); if (li.id !== 'navReviews') li.hidden = !ed && isOff(target(li)); });
+    rvShow();
+  }
+  function slotOrder() { return [].map.call(document.querySelectorAll('#home main .xs-slot'), function (s) { return s.getAttribute('data-after'); }); }
+
   /* ---------- Reviews ---------- */
   function reviewHTML(r) {
     var n = Math.max(1, Math.min(5, Number(r.stars) || 5));
@@ -395,7 +427,7 @@
   function rvShow() {
     var ed = document.body.classList.contains('editing');
     $('rvForm').hidden = !(ed || state.rvForm);
-    $('reviews').hidden = $('navReviews').hidden = !(ed || state.rvForm || state.rvN);
+    $('reviews').hidden = $('navReviews').hidden = !(ed || ((state.rvForm || state.rvN) && !isOff('reviews')));
   }
   function renderReviews(list) {
     var g = $('rvList'); list = list || []; state.rvN = list.length; rvShow();
@@ -427,6 +459,7 @@
 
   /* ---------- Text from the admin portal ---------- */
   function applyText(map) {
+    if (Object.prototype.hasOwnProperty.call(map, 'page_layout')) applyLayout(parseLayout(map.page_layout));
     if (Object.prototype.hasOwnProperty.call(map, 'reviews_form_live')) { state.rvForm = String(map.reviews_form_live).trim() === '1'; rvShow(); }
     if (Object.prototype.hasOwnProperty.call(map, 'special_heading')) $('special').hidden = !String(map.special_heading).trim();
     document.querySelectorAll('[data-edit]').forEach(function (el) {
@@ -485,7 +518,7 @@
     state: state, esc: esc, rich: rich, money: money,
     renderMenu: renderMenu, renderEstimate: renderEstimate, buildEstimate: buildEstimate,
     initReel: initReel, slideHTML: slideHTML, applyText: applyText, renderPosts: renderPosts,
-    sectionHTML: sectionHTML, reviewHTML: reviewHTML, rvShow: rvShow, digits: digits, SLOTS: SLOTS, bySlot: bySlot,
+    sectionHTML: sectionHTML, reviewHTML: reviewHTML, rvShow: rvShow, applyLayout: applyLayout, slotOrder: slotOrder, PAGE: PAGE, digits: digits, SLOTS: SLOTS, bySlot: bySlot,
     currentSlide: function () { var c = document.querySelector('#reelTrack .reel-item.is-current'); var all = [].slice.call(document.querySelectorAll('#reelTrack .reel-item:not([data-copy])')); var id = c && c.getAttribute('data-id'); return Math.max(0, all.findIndex(function (f) { return f.getAttribute('data-id') === id; })); }
   };
 

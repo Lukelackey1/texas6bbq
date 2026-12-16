@@ -131,6 +131,7 @@
     decoratePhotos();
     renderSections();
     renderReviews();
+    T6.applyLayout(); renderBuiltinTools();
     var waiting = reviews.filter(function (x) { return x.status === 'pending' && x.source === 'site'; }).length;
     if (waiting) setTimeout(function () { toast(waiting + ' new review' + (waiting === 1 ? '' : 's') + ' waiting. Tap “Review inbox” under Reviews to approve.'); }, 800);
     var fb = document.querySelector('#facebook .wrap');
@@ -631,17 +632,17 @@
 
   // Sections live in slots after the built-in sections (T6.SLOTS). Every boundary gets a "+ Add section" button.
   var secArea = document.querySelector('main');
-  var SLOTS = T6.SLOTS;
+  function SL() { return T6.slotOrder(); }
   function slotEl(s) { return document.querySelector('.xs-slot[data-after="' + s + '"]'); }
   function ins(s, k) { return '<div class="e-ins"><button type="button" data-ins="' + s + ':' + k + '">+ Add section</button></div>'; }
-  function flat() { var g = T6.bySlot(sections); return [].concat.apply([], SLOTS.map(function (s) { return g[s]; })); }
+  function flat() { var g = T6.bySlot(sections); return [].concat.apply([], SL().map(function (s) { return g[s]; })); }
   function mini(act, label, extra) { return '<button class="e-mini' + (extra || '') + '" type="button" data-sact="' + act + '">' + label + '</button>'; }
   function arrow(act, label, off, aria) { return '<button class="e-mini" type="button" data-sact="' + act + '"' + (off ? ' disabled' : '') + ' aria-label="' + aria + '">' + label + '</button>'; }
   function photoBtn(has, up) { return '<label class="e-mini">' + (has ? 'Replace photo' : 'Add a photo') + '<input type="file" accept="image/*" data-up="' + up + '" hidden></label>'; }
 
   function renderSections() {
     var g = T6.bySlot(sections), all = flat(), n0 = 0;
-    SLOTS.forEach(function (s) {
+    SL().forEach(function (s) {
       slotEl(s).innerHTML = ins(s, 0) + g[s].map(function (x, k) { return T6.sectionHTML(x, n0++, true) + ins(s, k + 1); }).join('');
     });
     secArea.querySelectorAll('section[data-sid]').forEach(function (el) {
@@ -650,7 +651,7 @@
       el.querySelector('.xs-tools').innerHTML =
         (draft ? '<span class="e-tag">Draft · only admins see this</span>' + mini('publish', 'Publish to the site') : '<span class="e-tag">Live on the site</span>' + mini('draft', 'Back to draft')) +
         mini('layout', 'Layout: ' + layoutName(L)) +
-        arrow('up', '↑', i === 0 && x.place === 'start', 'Move section up') + arrow('down', '↓', i === all.length - 1 && x.place === 'facebook', 'Move section down') +
+        arrow('up', '↑', i === 0 && x.place === 'start', 'Move section up') + arrow('down', '↓', i === all.length - 1 && x.place === SL()[SL().length - 1], 'Move section down') +
         (L === 'split' || L === 'special' ? photoBtn(x.photo_url, 'main') + (x.photo_url ? mini('nophoto', 'Remove photo', ' danger') : '') : '') +
         mini('delete', 'Delete section', ' danger');
       var n = (x.items || []).length;
@@ -779,7 +780,7 @@
       sections.splice(i, 1);
     } else if (act === 'up' || act === 'down') {
       // One tap moves past one neighbour, whether that's another added section or a built-in one.
-      var g = T6.bySlot(sections), si = SLOTS.indexOf(x.place), list = g[x.place], k2 = list.indexOf(x), up = act === 'up';
+      var g = T6.bySlot(sections), SLOTS = SL(), si = SLOTS.indexOf(x.place), list = g[x.place], k2 = list.indexOf(x), up = act === 'up';
       if (up ? k2 > 0 : k2 < list.length - 1) { list.splice(k2, 1); list.splice(k2 + (up ? -1 : 1), 0, x); }
       else {
         var ns = SLOTS[si + (up ? -1 : 1)]; if (!ns) return;
@@ -787,7 +788,7 @@
         if (up) g[ns].push(x); else g[ns].unshift(x);
       }
       var touched = [];
-      SLOTS.forEach(function (s) { g[s].forEach(function (y, n) { if (y.sort !== n || y === x) { y.sort = n; touched.push(y); } }); });
+      SL().forEach(function (s) { g[s].forEach(function (y, n) { if (y.sort !== n || y === x) { y.sort = n; touched.push(y); } }); });
       await save(Promise.all(touched.map(function (y) { return sb.from('sections').update({ sort: y.sort, place: y.place }).eq('id', y.id); })).then(function (rs) { return rs.find(function (r) { return r.error; }) || {}; }), 'Moved.');
       renderSections();
       var moved = document.querySelector('[data-sid="' + x.id + '"]'); if (moved) moved.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -833,6 +834,51 @@
     if (h) { h.scrollIntoView({ block: 'center' }); h.focus(); document.execCommand('selectAll', false, null); }
     toast('Added as a draft. Type over the words, add blocks, then tap “Publish to the site”.');
   }
+
+  /* ---------- Built-in sections: move up/down and hide (site_text page_layout) ---------- */
+  var BUILTIN = { menu: 'Menu', about: 'Dark quote + about', owners: 'Meet the family', reviews: 'Reviews', facebook: 'Facebook' };
+  var pageCss = document.createElement('style');
+  pageCss.textContent = [
+    '.e-on #home main>section{position:relative}',
+    '.e-btools{position:absolute;top:10px;right:10px;z-index:7;display:flex;gap:5px;align-items:center;flex-wrap:wrap;justify-content:flex-end;background:rgba(15,13,13,.86);padding:6px 8px;border-radius:6px;max-width:calc(100% - 20px)}',
+    '.e-btools b{font-family:"Archivo Narrow",Arial,sans-serif;font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:.68rem;color:#f6f1ea;margin-right:4px}',
+    '.e-btools .e-tag{color:#ff8a80;margin:0 4px 0 0}',
+    '.e-btools .e-mini{min-height:30px;background:#fffdf9;color:#151212}',
+    '.e-btools .e-mini:disabled{opacity:.35}',
+    '.e-sec-off>:not(.e-btools){opacity:.38}',
+    '.e-sec-off{outline:3px dashed #c8302c;outline-offset:-6px}'
+  ].join('\n');
+  document.head.appendChild(pageCss);
+  function layoutNow() { return T6.state.layout; }
+  function renderBuiltinTools() {
+    var lay = layoutNow();
+    lay.order.forEach(function (id, i) {
+      var sec = $(id); if (!sec) return;
+      var bar = sec.querySelector(':scope>.e-btools');
+      if (!bar) { bar = document.createElement('div'); bar.className = 'e-btools'; bar.setAttribute('data-bid', id); sec.insertBefore(bar, sec.firstChild); }
+      var off = lay.hidden.indexOf(id) > -1;
+      bar.innerHTML = '<b>' + BUILTIN[id] + '</b>' + (off ? '<span class="e-tag">Hidden · only admins see this</span>' : '') +
+        '<button class="e-mini" type="button" data-bact="up"' + (i === 0 ? ' disabled' : '') + ' aria-label="Move ' + BUILTIN[id] + ' up">↑</button>' +
+        '<button class="e-mini" type="button" data-bact="down"' + (i === lay.order.length - 1 ? ' disabled' : '') + ' aria-label="Move ' + BUILTIN[id] + ' down">↓</button>' +
+        '<button class="e-mini" type="button" data-bact="toggle">' + (off ? 'Show section' : 'Hide section') + '</button>';
+    });
+  }
+  document.querySelector('#home main').addEventListener('click', async function (e) {
+    var b = e.target.closest('.e-btools button[data-bact]'); if (!b) return;
+    var id = b.closest('.e-btools').getAttribute('data-bid'), lay = JSON.parse(JSON.stringify(layoutNow())), act = b.dataset.bact, msg;
+    if (act === 'toggle') {
+      var off = lay.hidden.indexOf(id) > -1;
+      lay.hidden = off ? lay.hidden.filter(function (x) { return x !== id; }) : lay.hidden.concat(id);
+      msg = off ? BUILTIN[id] + ' is back on the site.' : BUILTIN[id] + ' is hidden. Tap “Show section” to bring it back.';
+    } else {
+      var i = lay.order.indexOf(id), j = i + (act === 'up' ? -1 : 1); if (j < 0 || j >= lay.order.length) return;
+      lay.order.splice(i, 1); lay.order.splice(j, 0, id); msg = 'Moved.';
+    }
+    await save(sb.from('site_text').update({ value: JSON.stringify(lay) }).eq('key', 'page_layout'), msg);
+    text.page_layout = JSON.stringify(lay);
+    T6.applyLayout(lay); renderBuiltinTools(); renderSections();
+    if (act !== 'toggle') $(id).scrollIntoView({ block: 'start', behavior: 'smooth' });
+  });
 
   /* ---------- Reviews ---------- */
   var rvList = $('rvList'), rvForm = $('rvForm');
