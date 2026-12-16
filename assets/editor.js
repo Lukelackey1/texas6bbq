@@ -62,6 +62,7 @@
     '.mtable.show-hidden tr.e-hid{display:table-row}',
     '.e-hidtoggle{margin:10px 0 0 6px}',
     '.xsec.e-draft{outline:3px dashed #c8302c;outline-offset:-10px}',
+    '.rv-form.e-draft{outline:3px dashed #c8302c;outline-offset:4px}',
     '.xs-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:18px}',
     '.xs-tools label.e-mini{display:inline-flex;align-items:center;cursor:pointer}',
     '.e-on .rv-card [data-rf]{outline:1.5px dashed rgba(200,48,44,.55);outline-offset:2px;border-radius:2px;cursor:text;min-width:3ch;display:inline-block}',
@@ -131,7 +132,7 @@
     renderSections();
     renderReviews();
     var waiting = reviews.filter(function (x) { return x.status === 'pending' && x.source === 'site'; }).length;
-    if (waiting) setTimeout(function () { toast(waiting + ' new review' + (waiting === 1 ? '' : 's') + ' waiting for you under Reviews.'); }, 800);
+    if (waiting) setTimeout(function () { toast(waiting + ' new review' + (waiting === 1 ? '' : 's') + ' waiting. Tap “Review inbox” under Reviews to approve.'); }, 800);
     var fb = document.querySelector('#facebook .wrap');
     if (fb) fb.insertAdjacentHTML('beforeend', '<p class="e-note">Facebook posts, flyer price reading and the admin password are under Settings.</p>');
     try { if (!localStorage.getItem('t6EditTip')) showTip(); } catch (e) { showTip(); }
@@ -838,11 +839,32 @@
   rvForm.classList.add('e-locked');
   $('rvThanks').hidden = false;
   rvForm.insertAdjacentHTML('beforeend', '<p class="e-note">The form is switched off while you edit. The line above is what people see after they send a review.</p>');
-  $('rvCarousel').insertAdjacentHTML('beforebegin', '<div class="e-tools" style="margin:0 0 16px"><button class="e-btn red" type="button" id="eAddRv">+ Add a review</button></div>');
+  T6.rvShow();
+  $('rvCarousel').insertAdjacentHTML('beforebegin', '<div class="e-tools" style="margin:0 0 16px"><button class="e-btn red" type="button" id="eAddRv">+ Add a review</button>' +
+    '<a class="e-btn" id="eRvInbox" href="admin/#settings" style="color:#151212;border-color:rgba(21,18,18,.35);background:#fffdf9">Review inbox</a></div>');
+  $('eRvInbox').addEventListener('click', function () { try { localStorage.setItem('t6tab', 'reviews'); } catch (e) {} });
+  // The public form is a draft until it's published (site_text reviews_form_live).
+  var formLive = false;
+  rvForm.insertAdjacentHTML('afterbegin', '<div class="e-tools" id="eRvFormBar" style="justify-content:center"></div>');
+  function renderFormBar() {
+    rvForm.classList.toggle('e-draft', !formLive);
+    $('eRvFormBar').innerHTML = formLive
+      ? '<span class="e-tag">Form is live on the site</span><button class="e-mini" type="button" id="eRvFormToggle">Back to draft</button>'
+      : '<span class="e-tag">Draft · only admins see this form</span><button class="e-mini" type="button" id="eRvFormToggle">Publish the form</button>';
+  }
+  sb.from('site_text').select('value').eq('key', 'reviews_form_live').then(function (r) { formLive = !!(r.data && r.data[0] && String(r.data[0].value).trim() === '1'); renderFormBar(); });
+  renderFormBar();
+  rvForm.addEventListener('click', async function (e) {
+    if (!e.target.closest('#eRvFormToggle')) return;
+    formLive = !formLive;
+    await save(sb.from('site_text').update({ value: formLive ? '1' : '0' }).eq('key', 'reviews_form_live'),
+      formLive ? 'Published. People can now send reviews from the site.' : 'Back to draft. The form is hidden from the site.');
+    T6.state.rvForm = formLive; renderFormBar();
+  });
   var order = { pending: 0, approved: 1, hidden: 2 };
   function renderReviews() {
     var list = reviews.slice().sort(function (a, c) { return order[a.status] - order[c.status] || (a.created_at < c.created_at ? 1 : -1); });
-    $('rvCarousel').hidden = false;
+    $('rvCarousel').hidden = false; T6.rvShow();
     rvList.innerHTML = list.map(function (r) {
       var html = T6.reviewHTML(Object.assign({}, r, { event: r.event || ' ' }));
       var tag = r.status === 'pending' ? '<span class="e-tag">Waiting for approval</span>' : r.status === 'hidden' ? '<span class="e-tag">Hidden</span>' : '<span class="e-tag">On the site</span>';

@@ -390,8 +390,15 @@
     window.addEventListener('resize', rvDots);
     rv.timer = setInterval(rvTick, 6000);
   })();
+  // The section only shows once there's something in it: approved reviews, or the form once it's published.
+  // In edit mode everything shows so admins can work on drafts.
+  function rvShow() {
+    var ed = document.body.classList.contains('editing');
+    $('rvForm').hidden = !(ed || state.rvForm);
+    $('reviews').hidden = $('navReviews').hidden = !(ed || state.rvForm || state.rvN);
+  }
   function renderReviews(list) {
-    var g = $('rvList'); list = list || [];
+    var g = $('rvList'); list = list || []; state.rvN = list.length; rvShow();
     g.innerHTML = list.map(reviewHTML).join(''); $('rvCarousel').hidden = !list.length;
     g.scrollLeft = 0; if (list.length) rvDots();
   }
@@ -420,6 +427,7 @@
 
   /* ---------- Text from the admin portal ---------- */
   function applyText(map) {
+    if (Object.prototype.hasOwnProperty.call(map, 'reviews_form_live')) { state.rvForm = String(map.reviews_form_live).trim() === '1'; rvShow(); }
     if (Object.prototype.hasOwnProperty.call(map, 'special_heading')) $('special').hidden = !String(map.special_heading).trim();
     document.querySelectorAll('[data-edit]').forEach(function (el) {
       var k = el.getAttribute('data-edit');
@@ -477,7 +485,7 @@
     state: state, esc: esc, rich: rich, money: money,
     renderMenu: renderMenu, renderEstimate: renderEstimate, buildEstimate: buildEstimate,
     initReel: initReel, slideHTML: slideHTML, applyText: applyText, renderPosts: renderPosts,
-    sectionHTML: sectionHTML, reviewHTML: reviewHTML, digits: digits, SLOTS: SLOTS, bySlot: bySlot,
+    sectionHTML: sectionHTML, reviewHTML: reviewHTML, rvShow: rvShow, digits: digits, SLOTS: SLOTS, bySlot: bySlot,
     currentSlide: function () { var c = document.querySelector('#reelTrack .reel-item.is-current'); var all = [].slice.call(document.querySelectorAll('#reelTrack .reel-item:not([data-copy])')); var id = c && c.getAttribute('data-id'); return Math.max(0, all.findIndex(function (f) { return f.getAttribute('data-id') === id; })); }
   };
 

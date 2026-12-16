@@ -164,6 +164,25 @@ ol.steps{margin:10px 0 0;padding-left:20px;display:grid;gap:6px}
 .modes input{width:20px;height:20px;margin-top:2px;accent-color:var(--red);flex:none}
 .sugg-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .post-actions{display:flex;gap:6px;flex-wrap:wrap;grid-column:2/-1}
+/* reviews inbox */
+.badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--red-hi);color:#fff;font-size:.72rem;letter-spacing:0;margin-left:4px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 14px}
+.chip{appearance:none;border:1.5px solid var(--rule);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px;font-family:var(--label);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:.78rem;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.chip span:empty{display:none}.chip span{opacity:.7;margin-left:2px}
+.rvq{display:grid;gap:12px}
+.rvc{background:var(--card);border:1.5px solid var(--rule);border-radius:6px;padding:16px;display:grid;gap:10px}
+.rvc.pending{border-color:var(--red);border-width:2px}
+.rvc-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.rvc .stars{color:var(--red);font-size:1.25rem;letter-spacing:2px}
+.rvc .stars span{opacity:.25}
+.rvc blockquote{margin:0;font-size:1.06rem;line-height:1.5;white-space:pre-wrap}
+.rvc .who{font-family:var(--label);font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:.78rem;color:var(--ink-soft)}
+.rvc-actions{display:flex;gap:8px;flex-wrap:wrap}
+.rvc-actions .btn.primary{flex:1 1 160px}
+.rvc-edit{display:grid;gap:10px}
+.rvc-edit .row{display:grid;grid-template-columns:1fr 1fr 110px;gap:10px}
+@media (max-width:560px){.rvc-edit .row{grid-template-columns:1fr 1fr}.rvc-edit .row label:last-child{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -187,15 +206,29 @@ ol.steps{margin:10px 0 0;padding-left:20px;display:grid;gap:6px}
       <div class="bar-actions"><a class="btn ghost-dark" href="../?edit">Edit the site</a><button class="btn ghost-dark" id="signOut" type="button">Sign out</button></div>
     </div>
     <nav class="tabs" aria-label="Sections"><div class="wrap" role="tablist">
-      <button class="tab" role="tab" data-tab="menu" aria-selected="true">New prices</button>
+      <button class="tab" role="tab" data-tab="reviews" aria-selected="true">Reviews <span class="badge" id="rvBadge" hidden></span></button>
+      <button class="tab" role="tab" data-tab="menu" aria-selected="false">New prices</button>
       <button class="tab" role="tab" data-tab="facebook" aria-selected="false">Facebook</button>
       <button class="tab" role="tab" data-tab="people" aria-selected="false">Password</button>
     </div></nav>
   </header>
 
   <main class="wrap">
+    <!-- REVIEWS -->
+    <section data-panel="reviews">
+      <div class="panel-head"><div><h2>Reviews</h2><p class="muted">Reviews people send wait here. Nothing shows on the site until you tap <b>Approve</b>.</p></div>
+        <button class="btn" id="rvAdd" type="button">+ Add a review</button></div>
+      <div class="status" id="rvFormStatus"><span class="dot"></span><div style="flex:1"><strong id="rvFormTitle">Checking…</strong><p class="hint" id="rvFormText"></p></div><button class="btn small" id="rvFormToggle" type="button" hidden></button></div>
+      <div class="filters" role="tablist" aria-label="Show reviews">
+        <button class="chip" type="button" data-rvf="pending" aria-pressed="true">Waiting <span id="rvnPending"></span></button>
+        <button class="chip" type="button" data-rvf="approved" aria-pressed="false">On the site <span id="rvnApproved"></span></button>
+        <button class="chip" type="button" data-rvf="hidden" aria-pressed="false">Hidden <span id="rvnHidden"></span></button>
+      </div>
+      <div class="rvq" id="rvQueue"></div>
+    </section>
+
     <!-- MENU -->
-    <section data-panel="menu">
+    <section data-panel="menu" hidden>
       <div class="panel-head"><div><h2>New prices</h2><p class="muted">Prices read from Facebook posts or a flyer wait here for you to check before they go on the site. To change the menu, prices, photos or wording by hand, tap <b>Edit the site</b> and edit them right on the page.</p></div></div>
       <div id="suggestBox"></div>
       <label class="card flyer" id="flyerDrop">
@@ -279,6 +312,6 @@ ol.steps{margin:10px 0 0;padding-left:20px;display:grid;gap:6px}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="../assets/config.js?v=1793816125"></script>
-<script src="admin.js?v=1793819950"></script>
+<script src="admin.js?v=1797600000"></script>
 </body>
 </html>

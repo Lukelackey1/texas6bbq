@@ -50,9 +50,99 @@
     // Signing in opens the live site in edit mode; the portal itself is Settings (admin/#settings).
     if (location.hash !== '#settings') { location.replace('../?edit'); return; }
     $('loginView').hidden = true; $('appView').hidden = false;
-    loadMenu().then(loadSuggestions); loadMedia().then(loadFacebook); loadText();
+    loadReviews(); loadMenu().then(loadSuggestions); loadMedia().then(loadFacebook); loadText();
   }
   sb.auth.getSession().then(function (r) { if (r.data.session) enter(); });
+
+
+  /* ---------- Reviews inbox ---------- */
+  // One card per review with big Approve / Hide / Delete buttons. Waiting ones show first,
+  // and the tab carries a count so new ones are easy to spot.
+  var reviews = [], rvFilter = 'pending', rvFormLive = false, rvEditing = null;
+  var rvStars = function (n) { n = Math.max(1, Math.min(5, Number(n) || 5)); return '★★★★★'.slice(0, n) + '<span>' + '★★★★★'.slice(n) + '</span>'; };
+  var rvDate = function (d) { return d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''; };
+  async function loadReviews() {
+    var r = await sb.from('reviews').select('*').order('created_at', { ascending: false });
+    if (r.error) return toast('Couldn’t load reviews: ' + r.error.message, true);
+    reviews = r.data || [];
+    var f = await sb.from('site_text').select('value').eq('key', 'reviews_form_live');
+    rvFormLive = !!(f.data && f.data[0] && String(f.data[0].value).trim() === '1');
+    renderReviews();
+  }
+  function renderReviews() {
+    var n = { pending: 0, approved: 0, hidden: 0 };
+    reviews.forEach(function (x) { n[x.status] = (n[x.status] || 0) + 1; });
+    $('rvBadge').textContent = n.pending; $('rvBadge').hidden = !n.pending;
+    $('rvnPending').textContent = n.pending || ''; $('rvnApproved').textContent = n.approved || ''; $('rvnHidden').textContent = n.hidden || '';
+    document.querySelectorAll('[data-rvf]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.rvf === rvFilter)); });
+    $('rvFormStatus').classList.toggle('ok', rvFormLive);
+    $('rvFormTitle').textContent = rvFormLive ? 'The review form is on the site' : 'The review form is a draft';
+    $('rvFormText').textContent = rvFormLive ? 'Customers can send reviews. They land here for you to approve.' : 'Customers can’t send reviews yet. Publish it when you’re ready.';
+    $('rvFormToggle').hidden = false; $('rvFormToggle').textContent = rvFormLive ? 'Back to draft' : 'Publish the form';
+    $('rvFormToggle').className = 'btn small' + (rvFormLive ? '' : ' primary');
+    var list = reviews.filter(function (x) { return x.status === rvFilter; });
+    var empty = { pending: 'Nothing waiting. New reviews show up here.', approved: 'No reviews on the site yet. Approve one from Waiting.', hidden: 'No hidden reviews.' }[rvFilter];
+    $('rvQueue').innerHTML = list.map(function (x) {
+      if (rvEditing === x.id) return '<div class="rvc" data-id="' + esc(x.id) + '"><div class="rvc-edit">' +
+        '<label class="f"><span>Review</span><textarea data-k="body" maxlength="1500">' + esc(x.body) + '</textarea></label>' +
+        '<div class="row"><label class="f"><span>Name</span><input data-k="name" maxlength="80" value="' + esc(x.name) + '"></label>' +
+        '<label class="f"><span>What we cooked for</span><input data-k="event" maxlength="120" value="' + esc(x.event || '') + '" placeholder="Optional"></label>' +
+        '<label class="f"><span>Stars</span><select data-k="stars">' + [5, 4, 3, 2, 1].map(function (s) { return '<option value="' + s + '"' + (s === x.stars ? ' selected' : '') + '>' + s + ' ★</option>'; }).join('') + '</select></label></div>' +
+        '<div class="rvc-actions"><button class="btn primary" type="button" data-act="save">Save</button><button class="btn" type="button" data-act="cancel">Cancel</button></div></div></div>';
+      var acts = x.status === 'pending'
+        ? '<button class="btn primary" type="button" data-act="approve">✓ Approve</button><button class="btn" type="button" data-act="edit">Fix typos</button><button class="btn" type="button" data-act="hide">Hide</button>'
+        : x.status === 'approved'
+          ? '<button class="btn" type="button" data-act="edit">Fix typos</button><button class="btn" type="button" data-act="hide">Take off the site</button>'
+          : '<button class="btn primary" type="button" data-act="approve">Put on the site</button><button class="btn" type="button" data-act="edit">Fix typos</button>';
+      return '<div class="rvc ' + esc(x.status) + '" data-id="' + esc(x.id) + '"><div class="rvc-top"><div class="stars" aria-label="' + x.stars + ' out of 5 stars">' + rvStars(x.stars) + '</div>' +
+        '<span class="hint">' + rvDate(x.created_at) + (x.source === 'admin' ? ' · added by you' : '') + '</span></div>' +
+        '<blockquote>' + esc(x.body) + '</blockquote><div class="who">' + esc(x.name) + (x.event ? ' · ' + esc(x.event) : '') + '</div>' +
+        '<div class="rvc-actions">' + acts + '<button class="btn danger" type="button" data-act="delete">Delete</button></div></div>';
+    }).join('') || '<div class="empty">' + empty + '</div>';
+  }
+  document.querySelectorAll('[data-rvf]').forEach(function (b) { b.addEventListener('click', function () { rvFilter = b.dataset.rvf; rvEditing = null; renderReviews(); }); });
+  $('rvFormToggle').addEventListener('click', async function () {
+    var v = rvFormLive ? '0' : '1';
+    var r = await sb.from('site_text').update({ value: v }).eq('key', 'reviews_form_live');
+    if (r.error) return toast('Couldn’t change it: ' + r.error.message, true);
+    rvFormLive = v === '1'; renderReviews();
+    toast(rvFormLive ? 'Published. Customers can send reviews now.' : 'The form is a draft again and hidden from the site.');
+  });
+  $('rvAdd').addEventListener('click', async function () {
+    var row = { id: uuid(), name: 'Customer name', event: '', body: 'Paste or type the review here.', stars: 5, status: 'pending', source: 'admin' };
+    var r = await sb.from('reviews').insert(row);
+    if (r.error) return toast('Couldn’t add it: ' + r.error.message, true);
+    row.created_at = new Date().toISOString(); reviews.unshift(row); rvFilter = 'pending'; rvEditing = row.id; renderReviews();
+    var t = document.querySelector('.rvc[data-id="' + row.id + '"] textarea'); if (t) { t.focus(); t.select(); }
+  });
+  $('rvQueue').addEventListener('click', async function (e) {
+    var b = e.target.closest('button[data-act]'); if (!b) return;
+    var card = b.closest('[data-id]'), x = reviews.find(function (y) { return y.id === card.dataset.id; }), act = b.dataset.act, r;
+    if (act === 'edit') { rvEditing = x.id; return renderReviews(); }
+    if (act === 'cancel') { rvEditing = null; return renderReviews(); }
+    if (act === 'save') {
+      var patch = {};
+      card.querySelectorAll('[data-k]').forEach(function (el) { patch[el.dataset.k] = el.dataset.k === 'stars' ? Number(el.value) : el.value.trim(); });
+      if (patch.name.length < 1 || patch.body.length < 3) return toast('A review needs a name and a few words.', true);
+      r = await sb.from('reviews').update(patch).eq('id', x.id);
+      if (r.error) return toast('Couldn’t save: ' + r.error.message, true);
+      Object.assign(x, patch); rvEditing = null; renderReviews(); return toast('Saved.');
+    }
+    if (act === 'delete') {
+      if (!armed(b, 'Tap again to delete')) return;
+      r = await sb.from('reviews').delete().eq('id', x.id);
+      if (r.error) return toast('Couldn’t delete: ' + r.error.message, true);
+      reviews = reviews.filter(function (y) { return y !== x; }); renderReviews(); return toast('Deleted.');
+    }
+    var status = act === 'approve' ? 'approved' : 'hidden';
+    b.disabled = true;
+    r = await sb.from('reviews').update({ status: status }).eq('id', x.id);
+    if (r.error) { b.disabled = false; return toast('Couldn’t change it: ' + r.error.message, true); }
+    x.status = status;
+    card.style.transition = 'opacity .25s'; card.style.opacity = '0';
+    setTimeout(renderReviews, 250);
+    toast(status === 'approved' ? 'Approved. It’s on the site now.' : 'Taken off the site.');
+  });
 
   /* ---------- Tabs ---------- */
   var tabs = [].slice.call(document.querySelectorAll('.tab'));
