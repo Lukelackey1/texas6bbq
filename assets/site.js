@@ -231,44 +231,126 @@
   }
 
   /* ---------- Sections added from edit mode ---------- */
-  // Each section has a label, heading, story and a layout. Cards and galleries also carry items
-  // ({ photo, title, text }). Drafts only reach the page in edit mode. With edit=true, empty parts
-  // still render so they can be typed into, and .xs-tools / .xs-itools slots are left for the editor.
-  var LAYOUTS = ['split', 'text', 'callout', 'cards', 'gallery'];
+  // Each section has a label, heading, story and a layout. Some layouts also carry items
+  // ({ photo, title, text }), and any section can hold blocks (text, heading, photo, button, quote,
+  // divider) under its layout. Drafts only reach the page in edit mode. With edit=true, empty parts
+  // still render so they can be typed into, and .xs-tools / .xs-itools / .xb-tools slots are left for the editor.
+  var LAYOUTS = ['split', 'text', 'callout', 'cards', 'gallery', 'quote', 'faq', 'family', 'darksplit', 'special', 'steps', 'strip', 'collage'];
+  var SLOTS = ['start', 'menu', 'about', 'owners', 'reviews', 'facebook'];
+  var FB_URL = 'https://www.facebook.com/profile.php?id=100092064403815';
+  function linkHref(link) {
+    if (link === 'call') return 'tel:+1' + digits();
+    if (link === 'text') return 'sms:+1' + digits();
+    if (link === 'estimate') return '#estimate';
+    if (link === 'menu') return '#menu';
+    if (link === 'reviews') return '#reviews';
+    if (link === 'facebook') return state.fbUrl || FB_URL;
+    return /^https?:\/\//i.test(link || '') ? link : '#';
+  }
+  function img(src, alt, edit) {
+    return src ? '<img src="' + esc(src) + '" alt="' + esc(alt || '') + '" loading="lazy">' : (edit ? '<div class="xs-ph">No photo</div>' : '');
+  }
+  function blocksHTML(x, edit) {
+    var bl = Array.isArray(x.blocks) ? x.blocks : [];
+    if (!bl.length && !edit) return '';
+    return '<div class="wrap xs-bwrap"><div class="xs-blocks">' + bl.map(function (b, k) {
+      var t = b.type, h;
+      if (t === 'heading') h = '<h3 class="xb-h" data-bf="text">' + esc(b.text) + '</h3>';
+      else if (t === 'photo') {
+        if (!b.photo && !edit) return '';
+        h = '<figure class="xb-photo">' + img(b.photo, b.caption, edit) + (edit || b.caption ? '<figcaption data-bf="caption">' + esc(b.caption) + '</figcaption>' : '') + '</figure>';
+      } else if (t === 'button') {
+        var ext = /^https?:/i.test(b.link || '');
+        h = '<a class="btn red" href="' + esc(linkHref(b.link)) + '"' + (ext || b.link === 'facebook' ? ' target="_blank" rel="noopener"' : '') + '><span data-bf="text">' + esc(b.text) + '</span></a>';
+      } else if (t === 'quote') h = '<blockquote class="xb-q"><p data-bf="text">' + esc(b.text) + '</p>' + (edit || b.cite ? '<cite class="label" data-bf="cite">' + esc(b.cite) + '</cite>' : '') + '</blockquote>';
+      else if (t === 'divider') h = '<hr class="xb-hr">';
+      else { if (!b.text && !edit) return ''; h = '<div class="xb-text" data-bf="text">' + rich(b.text) + '</div>'; }
+      return '<div class="xb xb-' + esc(t) + '" data-bi="' + k + '">' + h + (edit ? '<div class="xb-tools"></div>' : '') + '</div>';
+    }).join('') + '</div>' + (edit ? '<div class="xb-add"></div>' : '') + '</div>';
+  }
   function sectionHTML(x, i, edit) {
     var L = LAYOUTS.indexOf(x.layout) < 0 ? 'split' : x.layout;
     var items = Array.isArray(x.items) ? x.items : [];
     var tools = edit ? '<div class="xs-tools"></div>' : '';
-    var copy = '<span class="label eyebrow" data-sf="label">' + esc(x.label) + '</span>' +
-      '<h2 class="h2" data-sf="heading">' + esc(x.heading) + '</h2>' +
-      (edit || x.body ? '<div class="xs-body" data-sf="body">' + rich(x.body) + '</div>' : '');
-    var inner;
+    var itools = edit ? '<div class="xs-itools"></div>' : '';
+    var label = edit || x.label ? '<span class="label eyebrow" data-sf="label">' + esc(x.label) + '</span>' : '';
+    var body = edit || x.body ? '<div class="xs-body" data-sf="body">' + rich(x.body) + '</div>' : '';
+    var copy = label + '<h2 class="h2" data-sf="heading">' + esc(x.heading) + '</h2>' + body;
+    var it = function (k) { return items[k] || {}; };
+    var cls = 'xsec xs-' + L + (i % 2 ? ' alt' : ''), inner;
+    var callBtns = '<div class="btns"><a class="btn red" href="tel:+1' + digits() + '">Call Casey</a><a class="btn line" href="sms:+1' + digits() + '">Text Casey</a></div>';
     if (L === 'split') {
-      var pic = x.photo_url ? '<figure class="xs-pic"><img src="' + esc(x.photo_url) + '" alt="' + esc(x.heading) + '" loading="lazy"></figure>' : '';
-      inner = '<div class="xs-copy">' + copy + tools + '</div>' + pic;
+      if (!x.photo_url) cls += ' no-pic';
+      inner = '<div class="xs-copy">' + copy + tools + '</div>' + (x.photo_url ? '<figure class="xs-pic">' + img(x.photo_url, x.heading) + '</figure>' : '');
     } else if (L === 'callout') {
-      inner = '<div class="xs-copy">' + copy + '<div class="btns"><a class="btn red" href="tel:+1' + digits() + '">Call Casey</a><a class="btn line" href="sms:+1' + digits() + '">Text Casey</a></div>' + tools + '</div>';
+      cls += ' on-dark';
+      inner = '<div class="xs-copy">' + copy + callBtns + tools + '</div>';
     } else if (L === 'cards') {
-      inner = '<div class="xs-copy">' + copy + tools + '</div><div class="xs-grid">' + items.map(function (it, k) {
-        var img = it.photo ? '<img src="' + esc(it.photo) + '" alt="' + esc(it.title || '') + '" loading="lazy">' : (edit ? '<div class="xs-ph">No photo</div>' : '');
-        return '<article class="xs-card' + (it.photo ? '' : ' no-pic') + '" data-ci="' + k + '">' + img + '<div class="xs-cbody">' +
-          (edit || it.title ? '<h3 data-cf="title">' + esc(it.title) + '</h3>' : '') +
-          (edit || it.text ? '<p data-cf="text">' + rich(it.text) + '</p>' : '') + (edit ? '<div class="xs-itools"></div>' : '') + '</div></article>';
+      inner = '<div class="xs-copy">' + copy + tools + '</div><div class="xs-grid">' + items.map(function (c, k) {
+        return '<article class="xs-card" data-ci="' + k + '">' + img(c.photo, c.title, edit) + '<div class="xs-cbody">' +
+          (edit || c.title ? '<h3 data-cf="title">' + esc(c.title) + '</h3>' : '') + (edit || c.text ? '<p data-cf="text">' + rich(c.text) + '</p>' : '') + itools + '</div></article>';
       }).join('') + '</div>';
     } else if (L === 'gallery') {
-      inner = '<div class="xs-copy">' + copy + tools + '</div><div class="xs-gal">' + items.map(function (it, k) {
-        if (!it.photo && !edit) return '';
-        return '<figure class="xs-gi" data-ci="' + k + '">' + (it.photo ? '<img src="' + esc(it.photo) + '" alt="' + esc(it.title || '') + '" loading="lazy">' : '<div class="xs-ph">No photo</div>') +
-          (edit || it.title ? '<figcaption data-cf="title">' + esc(it.title) + '</figcaption>' : '') + (edit ? '<div class="xs-itools"></div>' : '') + '</figure>';
+      inner = '<div class="xs-copy">' + copy + tools + '</div><div class="xs-gal">' + items.map(function (c, k) {
+        if (!c.photo && !edit) return '';
+        return '<figure class="xs-gi" data-ci="' + k + '">' + img(c.photo, c.title, edit) + (edit || c.title ? '<figcaption data-cf="title">' + esc(c.title) + '</figcaption>' : '') + itools + '</figure>';
       }).join('') + '</div>';
+    } else if (L === 'quote') {
+      inner = '<div class="xs-copy">' + label + '<blockquote class="xs-q" data-sf="heading">' + esc(x.heading) + '</blockquote>' + body + tools + '</div>';
+    } else if (L === 'faq') {
+      inner = '<div class="xs-copy">' + copy + tools + '</div><div class="xs-faq">' + items.map(function (c, k) {
+        return '<div class="xs-qa" data-ci="' + k + '"><h3 data-cf="title">' + esc(c.title) + '</h3>' + (edit || c.text ? '<p data-cf="text">' + rich(c.text) + '</p>' : '') + itools + '</div>';
+      }).join('') + '</div>';
+    } else if (L === 'family') {
+      // Like "Meet the family": two overlapping photos beside the story.
+      var a = it(0), b = it(1);
+      var pics = [a, b].map(function (c, k) { return (c.photo || edit) ? '<figure class="' + (k ? 'op-b' : 'op-a') + '" data-ci="' + k + '">' + img(c.photo, x.heading, edit) + itools + '</figure>' : ''; }).join('');
+      inner = '<div class="own-pics">' + pics + '</div><div class="own-copy xs-copy">' + copy + tools + '</div>';
+    } else if (L === 'darksplit') {
+      // Like the dark review + about band: a quote with a photo on one side, the story on the other.
+      var q = it(0); cls += ' duo on-dark';
+      inner = '<div class="quote" data-ci="0"><div class="stars" aria-hidden="true">★★★★★</div><p data-cf="title">' + esc(q.title) + '</p>' +
+        (edit || q.text ? '<cite class="label" data-cf="text">' + esc(q.text) + '</cite>' : '') +
+        (q.photo || edit ? '<figure class="pit-pic">' + img(q.photo, x.heading, edit) + '</figure>' : '') + itools + '</div>' +
+        '<div class="about xs-copy">' + label + '<h2 class="h2" style="margin-bottom:18px" data-sf="heading">' + esc(x.heading) + '</h2>' + body + tools + '</div>';
+    } else if (L === 'special') {
+      // Like the holiday special: a dark card with a red top edge, words and buttons, optional photo.
+      inner = '<div class="special' + (x.photo_url ? '' : ' solo') + '"><div class="special-copy">' + (edit || x.label ? '<span class="label special-tag" data-sf="label">' + esc(x.label) + '</span>' : '') +
+        '<h3 data-sf="heading">' + esc(x.heading) + '</h3>' + (edit || x.body ? '<p data-sf="body">' + rich(x.body) + '</p>' : '') +
+        '<div class="btns"><a class="btn red" href="tel:+1' + digits() + '">Call Casey</a><a class="btn line" href="#estimate">Get an estimate</a></div>' + tools + '</div>' +
+        (x.photo_url ? '<figure class="xs-pic">' + img(x.photo_url, x.heading) + '</figure>' : '') + '</div>';
+    } else if (L === 'steps') {
+      // Like "How to order": big outlined numbers beside each step.
+      inner = '<div class="xs-copy">' + copy + tools + '</div><div class="steps">' + items.map(function (c, k) {
+        return '<div class="stepblk" data-ci="' + k + '"><div class="stepno" aria-hidden="true">' + (k + 1) + '</div><div><h3 data-cf="title">' + esc(c.title) + '</h3>' +
+          (edit || c.text ? '<p class="why" data-cf="text">' + rich(c.text) + '</p>' : '') + itools + '</div></div>';
+      }).join('') + '</div>';
+    } else if (L === 'strip') {
+      // Like the red banner under the photos: short phrases in a red band.
+      cls += ' strip';
+      inner = '<div class="xs-phrases">' + items.map(function (c, k) { return '<span data-ci="' + k + '"><span data-cf="title">' + esc(c.title) + '</span>' + itools + '</span>'; }).join('') + '</div>' + tools;
+    } else if (L === 'collage') {
+      // Like the Facebook card: words and a button beside a three-photo collage.
+      cls += ' fb on-dark';
+      inner = '<div class="fb-follow"><div class="fbf-copy xs-copy">' + label + '<h3 data-sf="heading">' + esc(x.heading) + '</h3>' + (edit || x.body ? '<p data-sf="body">' + rich(x.body) + '</p>' : '') + tools + '</div>' +
+        '<div class="fbf-pics">' + [0, 1, 2].map(function (k) { var c = it(k); return (c.photo || edit) ? '<figure data-ci="' + k + '">' + img(c.photo, '', edit) + itools + '</figure>' : ''; }).join('') + '</div></div>';
     } else {
       inner = '<div class="xs-copy">' + copy + tools + '</div>';
     }
-    return '<section class="xsec xs-' + L + (i % 2 ? ' alt' : '') + (L === 'split' && !x.photo_url ? ' no-pic' : '') + (L === 'callout' ? ' on-dark' : '') +
-      '" id="s-' + esc(String(x.id).slice(0, 8)) + '" data-sid="' + esc(x.id) + '"><div class="wrap">' + inner + '</div></section>';
+    return '<section class="' + cls + '" id="s-' + esc(String(x.id).slice(0, 8)) + '" data-sid="' + esc(x.id) + '"><div class="wrap">' + inner + '</div>' + blocksHTML(x, edit) + '</section>';
+  }
+  // Sections sit in slots after the built-in sections; place says which, sort orders them within it.
+  function bySlot(list) {
+    var out = {}; SLOTS.forEach(function (s) { out[s] = []; });
+    (list || []).forEach(function (x) { (out[SLOTS.indexOf(x.place) < 0 ? 'owners' : x.place]).push(x); });
+    SLOTS.forEach(function (s) { out[s].sort(function (a, b) { return (a.sort || 0) - (b.sort || 0); }); });
+    return out;
   }
   function renderSections(list) {
-    $('customSections').innerHTML = (list || []).map(function (x, i) { return sectionHTML(x, i); }).join('');
+    var g = bySlot(list), n = 0;
+    SLOTS.forEach(function (s) {
+      document.querySelector('.xs-slot[data-after="' + s + '"]').innerHTML = g[s].map(function (x) { return sectionHTML(x, n++); }).join('');
+    });
   }
 
   /* ---------- Reviews ---------- */
@@ -364,7 +446,7 @@
     state: state, esc: esc, rich: rich, money: money,
     renderMenu: renderMenu, renderEstimate: renderEstimate, buildEstimate: buildEstimate,
     initReel: initReel, slideHTML: slideHTML, applyText: applyText, renderPosts: renderPosts,
-    sectionHTML: sectionHTML, reviewHTML: reviewHTML, digits: digits,
+    sectionHTML: sectionHTML, reviewHTML: reviewHTML, digits: digits, SLOTS: SLOTS, bySlot: bySlot,
     currentSlide: function () { var c = document.querySelector('#reelTrack .reel-item.is-current'); var all = [].slice.call(document.querySelectorAll('#reelTrack .reel-item:not([data-copy])')); var id = c && c.getAttribute('data-id'); return Math.max(0, all.findIndex(function (f) { return f.getAttribute('data-id') === id; })); }
   };
 
