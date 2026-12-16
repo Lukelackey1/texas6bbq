@@ -300,17 +300,36 @@ footer .fine{grid-column:1/-1;font-size:.82rem;color:rgba(246,241,234,.5);border
 .mtable td small.inl{display:inline;margin-left:6px}
 @media (max-width:760px){.special{grid-template-columns:1fr;padding:22px 18px;gap:20px}}
 
-/* Sections added from edit mode */
-.xsec .wrap{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
-.xsec.no-pic .wrap{grid-template-columns:minmax(0,760px)}
-.xsec:nth-of-type(even) .xs-pic{order:-1}
-.xsec.alt{background:var(--paper-2)}
-.xs-copy .h2{margin-bottom:16px}
+/* Sections added from edit mode: one block of styles per layout */
 .xs-body{color:var(--ink-soft);max-width:58ch}
 .xs-body b{color:var(--ink)}
+.xs-copy .h2{margin-bottom:16px}
+.xsec.alt{background:var(--paper-2)}
+.xs-split .wrap{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+.xs-split.no-pic .wrap{grid-template-columns:minmax(0,760px)}
+.xs-split.alt .xs-pic{order:-1}
 .xs-pic{margin:0;border-radius:4px;overflow:hidden}
 .xs-pic img{width:100%;height:auto;display:block}
-@media (max-width:860px){.xsec .wrap{grid-template-columns:1fr;gap:32px}.xs-pic{order:-1}}
+@media (max-width:860px){.xs-split .wrap{grid-template-columns:1fr;gap:32px}.xs-pic{order:-1}}
+.xs-text .wrap{max-width:760px;text-align:center}
+.xs-text .xs-body{margin:0 auto;font-size:1.1rem}
+.xsec.xs-callout{background:var(--pit);color:var(--pit-fg);border-top:5px solid var(--red)}
+.xs-callout .wrap{max-width:820px;text-align:center}
+.xs-callout .h2{font-size:clamp(2.2rem,5vw,3.4rem)}
+.xs-callout .xs-body{color:var(--pit-soft);margin:0 auto;font-size:1.12rem}
+.xs-callout .xs-body b{color:var(--pit-fg)}
+.xs-callout .btns{justify-content:center;margin-top:24px}
+.xs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;margin-top:32px}
+.xs-card{background:var(--card);border:1.5px solid var(--rule);border-radius:4px;overflow:hidden;display:flex;flex-direction:column}
+.xs-card img,.xs-card .xs-ph{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+.xs-cbody{padding:18px 20px 20px;display:grid;gap:6px}
+.xs-card h3{font-family:var(--display);font-size:1.3rem;line-height:1.15}
+.xs-card p{margin:0;color:var(--ink-soft)}
+.xs-gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:32px;align-items:start}
+.xs-gi{margin:0;border-radius:4px;overflow:hidden;background:var(--card);border:1.5px solid var(--rule)}
+.xs-gi img,.xs-gi .xs-ph{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.xs-gi figcaption{padding:9px 12px;font-family:var(--label);font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:.74rem;color:var(--ink-soft)}
+.xs-ph{display:grid!important;place-items:center;background:var(--paper-2);color:var(--ink-soft);font-family:var(--label);font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:.74rem}
 
 /* Reviews */
 .reviews{background:var(--paper-2)}
@@ -568,7 +587,7 @@ True Texas smoked BBQ.</p></div>
   <div class="f-serve"><span class="label">Serving</span><p>Waco, Texas</p><p><a href="https://www.facebook.com/profile.php?id=100092064403815">Facebook</a></p></div>
   <div class="fine">© 2026 Texas 6 BBQ · Waco, TX</div>
 </div></footer>
-<script src="assets/config.js?v=1797200000"></script>
-<script src="assets/site.js?v=1797200000"></script>
+<script src="assets/config.js?v=1797300000"></script>
+<script src="assets/site.js?v=1797300000"></script>
 </body>
 </html>

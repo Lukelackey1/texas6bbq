@@ -62,9 +62,6 @@
     '.mtable.show-hidden tr.e-hid{display:table-row}',
     '.e-hidtoggle{margin:10px 0 0 6px}',
     '.xsec.e-draft{outline:3px dashed #c8302c;outline-offset:-10px}',
-    '.e-on .xsec [data-sf]{outline:1.5px dashed rgba(200,48,44,.55);outline-offset:3px;border-radius:2px;cursor:text;min-width:4ch;display:inline-block}',
-    '.e-on .xsec .xs-body[data-sf],.e-on .xsec h2[data-sf]{display:block}',
-    '.e-on .xsec [data-sf]:focus{outline:2px solid #c8302c;background:rgba(200,48,44,.08)}',
     '.xs-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:18px}',
     '.xs-tools label.e-mini{display:inline-flex;align-items:center;cursor:pointer}',
     '.e-addsec{display:flex;justify-content:center;padding:28px 16px;border-top:1.5px dashed rgba(200,48,44,.4);border-bottom:1.5px dashed rgba(200,48,44,.4)}',
@@ -121,7 +118,7 @@
       sb.from('sections').select('*').order('sort').order('created_at'),
       sb.from('reviews').select('*').order('created_at', { ascending: false })
     ]);
-    sections = r[4].data || []; reviews = r[5].data || [];
+    sections = (r[4].data || []).map(function (x) { x.items = Array.isArray(x.items) ? x.items : []; x.layout = x.layout || 'split'; return x; }); reviews = r[5].data || [];
     (r[0].data || []).forEach(function (t) { text[t.key] = t.value; });
     menu = r[1].data || []; media = r[2].data || [];
     T6.applyText(text);
@@ -474,74 +471,205 @@
     }
     if (added) { renderMedia(media.length - 1); toast(added === 1 ? 'Added at the end. Tap “Add a caption” to label it.' : added + ' added at the end.'); }
   }
-  /* ---------- Sections (add your own; drafts stay hidden until published) ---------- */
+  /* ---------- Sections (pick a layout; drafts stay hidden until published) ---------- */
+  var LAYOUTS = [
+    { id: 'split', name: 'Story + photo', desc: 'Words beside a picture. Good for a story like the food truck.',
+      pv: '<div class="pv pv-split"><div><span class="ln s r"></span><span class="ln h"></span><span class="ln"></span><span class="ln"></span><span class="ln s"></span></div><span class="box"></span></div>' },
+    { id: 'text', name: 'Text only', desc: 'One centered column of words. Good for a short story or a note.',
+      pv: '<div class="pv pv-text"><span class="ln s r"></span><span class="ln h"></span><span class="ln"></span><span class="ln"></span><span class="ln s"></span></div>' },
+    { id: 'callout', name: 'Announcement', desc: 'Dark band with Call and Text buttons. Good for news, openings and specials.',
+      pv: '<div class="pv pv-callout"><span class="ln s r"></span><span class="ln h"></span><span class="ln s"></span><span class="pill"></span></div>' },
+    { id: 'cards', name: 'Cards', desc: 'A heading over a row of cards, each with a photo, title and words. Good for truck stops, packages or events.',
+      pv: '<div class="pv pv-cards"><span class="ln h"></span><div class="row"><div><span class="box"></span><span class="ln"></span></div><div><span class="box"></span><span class="ln"></span></div><div><span class="box"></span><span class="ln"></span></div></div></div>' },
+    { id: 'gallery', name: 'Photo gallery', desc: 'A heading over a grid of photos with short captions.',
+      pv: '<div class="pv pv-gallery"><span class="ln h"></span><div class="row"><span class="box"></span><span class="box"></span><span class="box"></span><span class="box"></span><span class="box"></span><span class="box"></span></div></div>' }
+  ];
+  var SAMPLE = {
+    split: { label: 'New section', heading: 'Your heading here', body: 'Tell the story here.' },
+    text: { label: 'New section', heading: 'Your heading here', body: 'Tell the story here. Press Enter for a new line.' },
+    callout: { label: 'Announcement', heading: 'Big news from Texas 6', body: 'Say what’s happening, when and where.' },
+    cards: { label: 'New section', heading: 'Your heading here', body: 'A short intro for the cards below.' },
+    gallery: { label: 'Photos', heading: 'Your heading here', body: '' }
+  };
+  var sampleCards = function () { return [1, 2, 3].map(function (n) { return { photo: '', title: 'Card ' + n + ' title', text: 'A sentence or two about this.' }; }); };
+
+  var secCss = document.createElement('style');
+  secCss.textContent = [
+    '.e-on .xsec [data-sf],.e-on .xsec [data-cf]{outline:1.5px dashed rgba(200,48,44,.55);outline-offset:3px;border-radius:2px;cursor:text;min-width:4ch}',
+    '.e-on .xsec span[data-sf]{display:inline-block}',
+    '.e-on .xsec [data-sf]:focus,.e-on .xsec [data-cf]:focus{outline:2px solid #c8302c;background:rgba(200,48,44,.08)}',
+    '.xs-text .xs-tools,.xs-callout .xs-tools{justify-content:center}',
+    '.xs-itools{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}',
+    '.xs-gi .xs-itools{padding:0 10px 10px}',
+    '.xs-itools .e-mini,.xs-tools .e-mini{min-height:30px}',
+    '.xs-itools label.e-mini{display:inline-flex;align-items:center;cursor:pointer}',
+    '.e-additem{margin-top:14px}',
+    '.e-pick{position:fixed;inset:0;z-index:70;background:rgba(15,13,13,.66);display:grid;place-items:center;padding:16px;overflow:auto}',
+    '.e-pick-in{background:#f6f1ea;color:#151212;border-radius:8px;max-width:920px;width:100%;padding:22px;font-family:"Archivo",Arial,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.4)}',
+    '.e-pick h2{font-family:"Alfa Slab One",Georgia,serif;font-size:1.6rem;margin:0 0 4px;font-weight:400}',
+    '.e-pick-in>p{margin:0 0 16px;color:#5e5450}',
+    '.e-pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}',
+    '.e-opt{appearance:none;text-align:left;background:#fffdf9;border:2px solid rgba(21,18,18,.14);border-radius:6px;padding:12px;cursor:pointer;display:grid;gap:8px;align-content:start;font:inherit;color:inherit}',
+    '.e-opt:hover,.e-opt:focus-visible{border-color:#a8201f}',
+    '.e-opt.cur{border-color:#a8201f;box-shadow:inset 0 0 0 1px #a8201f}',
+    '.e-opt b{font-family:"Archivo Narrow",Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase;font-size:.82rem}',
+    '.e-opt small{color:#5e5450;font-size:.84rem;line-height:1.35}',
+    '.e-pick-foot{display:flex;justify-content:flex-end;margin-top:16px}',
+    '.e-pick-foot .e-btn{color:#151212;border-color:rgba(21,18,18,.3)}',
+    '.pv{height:96px;background:#f4efe7;border:1px solid rgba(21,18,18,.1);border-radius:4px;padding:10px;display:grid;gap:5px;align-content:center;overflow:hidden}',
+    '.pv .ln{display:block;height:5px;background:#cdc3b7;border-radius:3px}',
+    '.pv .ln.h{height:10px;background:#151212;width:75%}',
+    '.pv .ln.s{width:45%}.pv .ln.r{background:#a8201f;height:4px;width:30%}',
+    '.pv .box{display:block;background:#d6cabb;border-radius:3px}',
+    '.pv-split{grid-template-columns:1.1fr 1fr;gap:10px;align-items:center}.pv-split>div{display:grid;gap:5px}.pv-split .box{height:70px}',
+    '.pv-text{justify-items:center}.pv-text .ln{width:80%}.pv-text .ln.h{width:60%}.pv-text .ln.s{width:50%}.pv-text .ln.r{width:25%}',
+    '.pv-callout{background:#0f0d0d;border-top:4px solid #a8201f;justify-items:center}.pv-callout .ln{background:#5e5450;width:60%}.pv-callout .ln.h{background:#f6f1ea;width:75%}.pv-callout .ln.r{background:#e0544b;width:25%}.pv-callout .pill{width:34px;height:10px;background:#a8201f;border-radius:2px;margin-top:3px}',
+    '.pv-cards .row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px}.pv-cards .row>div{background:#fffdf9;border:1px solid rgba(21,18,18,.12);border-radius:3px;overflow:hidden;display:grid;gap:4px;padding-bottom:5px}.pv-cards .box{height:30px;border-radius:0}.pv-cards .row .ln{margin:0 5px}',
+    '.pv-gallery .row{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:4px}.pv-gallery .box{height:28px}'
+  ].join('\n');
+  document.head.appendChild(secCss);
+
+  function pickLayout(current) {
+    return new Promise(function (done) {
+      var o = document.createElement('div'); o.className = 'e-pick'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', 'Pick a layout');
+      o.innerHTML = '<div class="e-pick-in"><h2>' + (current ? 'Change the layout' : 'Pick a layout') + '</h2><p>' + (current ? 'Your words stay. Only the way the section is laid out changes.' : 'You can type over everything after, and change the layout later.') + '</p><div class="e-pick-grid">' +
+        LAYOUTS.map(function (l) { return '<button class="e-opt' + (l.id === current ? ' cur' : '') + '" type="button" data-l="' + l.id + '">' + l.pv + '<b>' + l.name + (l.id === current ? ' · now' : '') + '</b><small>' + l.desc + '</small></button>'; }).join('') +
+        '</div><div class="e-pick-foot"><button class="e-btn" type="button" data-l="">Cancel</button></div></div>';
+      var close = function (v) { o.remove(); document.removeEventListener('keydown', onKey); done(v); };
+      var onKey = function (e) { if (e.key === 'Escape') close(null); };
+      o.addEventListener('click', function (e) { var b = e.target.closest('[data-l]'); if (b) return close(b.dataset.l || null); if (e.target === o) close(null); });
+      document.addEventListener('keydown', onKey);
+      document.body.appendChild(o); o.querySelector('.e-opt').focus();
+    });
+  }
+
   var secArea = $('customSections');
   secArea.insertAdjacentHTML('afterend', '<div class="e-addsec"><button class="e-btn red" type="button" id="eAddSec">+ Add a section</button></div>');
+  function mini(act, label, extra) { return '<button class="e-mini' + (extra || '') + '" type="button" data-sact="' + act + '">' + label + '</button>'; }
   function renderSections() {
-    secArea.innerHTML = sections.map(function (x, i) {
-      var html = T6.sectionHTML(Object.assign({}, x, { photo_url: x.photo_url || '' }), i);
-      var draft = x.status !== 'live';
-      var tools = '<div class="xs-tools">' +
-        (draft ? '<span class="e-tag">Draft · only admins see this</span><button class="e-mini" type="button" data-sact="publish">Publish to the site</button>'
-               : '<span class="e-tag">Live on the site</span><button class="e-mini" type="button" data-sact="draft">Back to draft</button>') +
-        '<button class="e-mini" type="button" data-sact="up"' + (i === 0 ? ' disabled' : '') + ' aria-label="Move up">↑</button>' +
-        '<button class="e-mini" type="button" data-sact="down"' + (i === sections.length - 1 ? ' disabled' : '') + ' aria-label="Move down">↓</button>' +
-        '<label class="e-mini">' + (x.photo_url ? 'Replace photo' : 'Add a photo') + '<input type="file" accept="image/*" hidden></label>' +
-        (x.photo_url ? '<button class="e-mini danger" type="button" data-sact="nophoto">Remove photo</button>' : '') +
-        '<button class="e-mini danger" type="button" data-sact="delete">Delete section</button></div>';
-      html = html.replace('<section class="xsec', '<section class="xsec' + (draft ? ' e-draft' : ''));
-      return html.replace('</div><figure', tools + '</div><figure').replace(/<\/div><\/div><\/section>$/, tools + '</div></div></section>');
-    }).join('');
+    secArea.innerHTML = sections.map(function (x, i) { return T6.sectionHTML(x, i, true); }).join('');
+    secArea.querySelectorAll('section[data-sid]').forEach(function (el, i) {
+      var x = sections[i], draft = x.status !== 'live', L = x.layout || 'split', name = (LAYOUTS.find(function (l) { return l.id === L; }) || LAYOUTS[0]).name;
+      el.classList.toggle('e-draft', draft);
+      el.querySelector('.xs-tools').innerHTML =
+        (draft ? '<span class="e-tag">Draft · only admins see this</span>' + mini('publish', 'Publish to the site') : '<span class="e-tag">Live on the site</span>' + mini('draft', 'Back to draft')) +
+        mini('layout', 'Layout: ' + name) +
+        '<button class="e-mini" type="button" data-sact="up"' + (i === 0 ? ' disabled' : '') + ' aria-label="Move section up">↑</button>' +
+        '<button class="e-mini" type="button" data-sact="down"' + (i === sections.length - 1 ? ' disabled' : '') + ' aria-label="Move section down">↓</button>' +
+        (L === 'split' ? '<label class="e-mini">' + (x.photo_url ? 'Replace photo' : 'Add a photo') + '<input type="file" accept="image/*" data-up="main" hidden></label>' + (x.photo_url ? mini('nophoto', 'Remove photo', ' danger') : '') : '') +
+        mini('delete', 'Delete section', ' danger');
+      var n = (x.items || []).length;
+      el.querySelectorAll('[data-ci]').forEach(function (it) {
+        var k = +it.getAttribute('data-ci'), item = x.items[k];
+        it.querySelector('.xs-itools').innerHTML =
+          '<label class="e-mini">' + (item.photo ? 'Replace photo' : 'Add a photo') + '<input type="file" accept="image/*" data-up="item" hidden></label>' +
+          (item.photo && L === 'cards' ? mini('i-nophoto', 'Remove photo', ' danger') : '') +
+          '<button class="e-mini" type="button" data-sact="i-left"' + (k === 0 ? ' disabled' : '') + ' aria-label="Move earlier">←</button>' +
+          '<button class="e-mini" type="button" data-sact="i-right"' + (k === n - 1 ? ' disabled' : '') + ' aria-label="Move later">→</button>' +
+          mini('i-del', 'Delete', ' danger');
+      });
+      var grid = el.querySelector('.xs-grid,.xs-gal');
+      if (grid) grid.insertAdjacentHTML('afterend', L === 'cards'
+        ? '<div class="e-additem">' + mini('addcard', '+ Add a card') + '</div>'
+        : '<div class="e-additem"><label class="e-mini" style="display:inline-flex;align-items:center;cursor:pointer">+ Add photos<input type="file" accept="image/*" multiple data-up="many" hidden></label></div>');
+    });
     secArea.querySelectorAll('[data-sf]').forEach(function (el) {
       var f = el.getAttribute('data-sf');
       el.setAttribute('data-ph', f === 'label' ? 'Small label' : f === 'heading' ? 'Heading' : 'Tell the story here');
       editable(el, f === 'body');
     });
+    secArea.querySelectorAll('[data-cf]').forEach(function (el) {
+      el.setAttribute('data-ph', el.getAttribute('data-cf') === 'title' ? (el.tagName === 'FIGCAPTION' ? 'Caption' : 'Title') : 'A sentence or two');
+      editable(el, el.getAttribute('data-cf') === 'text');
+    });
   }
   function secOf(el) { var s = el.closest('[data-sid]'); return s && sections.find(function (x) { return x.id === s.getAttribute('data-sid'); }); }
+  function itemOf(el) { var c = el.closest('[data-ci]'); return c ? +c.getAttribute('data-ci') : -1; }
+  function saveItems(x, msg) { return save(sb.from('sections').update({ items: x.items }).eq('id', x.id), msg || 'Saved.'); }
+  async function uploadPhoto(file, x) {
+    var ph = await preparePhoto(file), path = 'site/section-' + x.id + '-' + uuid() + '.' + ph.ext;
+    var up = await sb.storage.from('media').upload(path, ph.blob, { contentType: ph.type, upsert: true }); if (up.error) throw up.error;
+    return sb.storage.from('media').getPublicUrl(path).data.publicUrl;
+  }
   secArea.addEventListener('focusout', function (e) {
-    var el = e.target, f = el.getAttribute && el.getAttribute('data-sf'); if (!f) return;
+    var el = e.target; if (!el.getAttribute) return;
     var x = secOf(el); if (!x) return;
-    var v = f === 'body' ? readText(el) : el.textContent.trim();
-    if (v === (x[f] || '')) return;
-    x[f] = v; if (f === 'body') el.innerHTML = T6.rich(v);
-    var patch = {}; patch[f] = v;
-    save(sb.from('sections').update(patch).eq('id', x.id), x.status === 'live' ? 'Saved.' : 'Saved to the draft.');
+    var f = el.getAttribute('data-sf'), cf = el.getAttribute('data-cf'), v;
+    if (f) {
+      v = f === 'body' ? readText(el) : el.textContent.trim();
+      if (v === (x[f] || '')) return;
+      x[f] = v; if (f === 'body') el.innerHTML = T6.rich(v);
+      var patch = {}; patch[f] = v;
+      save(sb.from('sections').update(patch).eq('id', x.id), x.status === 'live' ? 'Saved.' : 'Saved to the draft.');
+    } else if (cf) {
+      var k = itemOf(el), item = x.items[k]; if (!item) return;
+      v = cf === 'text' ? readText(el) : el.textContent.trim();
+      if (v === (item[cf] || '')) return;
+      item[cf] = v; if (cf === 'text') el.innerHTML = T6.rich(v);
+      saveItems(x);
+    }
   });
   secArea.addEventListener('change', async function (e) {
-    var file = e.target.files && e.target.files[0]; if (!file) return; e.target.value = '';
-    var x = secOf(e.target); if (!x) return;
-    toast('Uploading…');
+    var inp = e.target, files = [].slice.call(inp.files || []); if (!files.length) return; inp.value = '';
+    var x = secOf(inp); if (!x) return;
     try {
-      var ph = await preparePhoto(file), path = 'site/section-' + x.id + '-' + uuid() + '.' + ph.ext;
-      var up = await sb.storage.from('media').upload(path, ph.blob, { contentType: ph.type, upsert: true }); if (up.error) throw up.error;
-      x.photo_url = sb.storage.from('media').getPublicUrl(path).data.publicUrl;
-      await save(sb.from('sections').update({ photo_url: x.photo_url }).eq('id', x.id), 'Photo added.');
-      renderSections();
+      if (inp.dataset.up === 'main') {
+        toast('Uploading…'); x.photo_url = await uploadPhoto(files[0], x);
+        await save(sb.from('sections').update({ photo_url: x.photo_url }).eq('id', x.id), 'Photo added.');
+      } else if (inp.dataset.up === 'item') {
+        toast('Uploading…'); x.items[itemOf(inp)].photo = await uploadPhoto(files[0], x);
+        await saveItems(x, 'Photo added.');
+      } else {
+        for (var f = 0; f < files.length; f++) {
+          toast('Uploading ' + (f + 1) + ' of ' + files.length + '…');
+          x.items.push({ photo: await uploadPhoto(files[f], x), title: '', text: '' });
+        }
+        await saveItems(x, files.length === 1 ? 'Photo added. Tap “Caption” to label it.' : files.length + ' photos added.');
+      }
     } catch (err) { toast('Couldn’t add the photo: ' + (err.message || err), true); }
+    renderSections();
   });
   secArea.addEventListener('click', async function (e) {
     var b = e.target.closest('button[data-sact]'); if (!b) return;
-    var x = secOf(b), act = b.dataset.sact, i = sections.indexOf(x);
+    var x = secOf(b), act = b.dataset.sact, i = sections.indexOf(x), k = itemOf(b);
     if (act === 'publish' || act === 'draft') {
       x.status = act === 'publish' ? 'live' : 'draft';
       await save(sb.from('sections').update({ status: x.status }).eq('id', x.id), act === 'publish' ? 'Published. Everyone can see this section now.' : 'Back to draft. Hidden from the site.');
+    } else if (act === 'layout') {
+      var L = await pickLayout(x.layout || 'split'); if (!L || L === x.layout) return;
+      var patch = { layout: L };
+      if (L === 'cards' && !x.items.some(function (it) { return it.title || it.text; })) patch.items = x.items.length ? x.items.map(function (it, n) { return { photo: it.photo, title: 'Card ' + (n + 1) + ' title', text: 'A sentence or two about this.' }; }) : sampleCards();
+      if (L === 'split' && !x.photo_url && x.items.length && x.items[0].photo) patch.photo_url = x.items[0].photo;
+      Object.assign(x, patch);
+      await save(sb.from('sections').update(patch).eq('id', x.id), 'Layout changed.');
     } else if (act === 'nophoto') {
       x.photo_url = ''; await save(sb.from('sections').update({ photo_url: '' }).eq('id', x.id), 'Photo removed.');
     } else if (act === 'delete') {
       if (!armed(b, 'Tap to delete')) return;
       await save(sb.from('sections').delete().eq('id', x.id), 'Section deleted.');
       sections.splice(i, 1);
-    } else {
+    } else if (act === 'up' || act === 'down') {
       var j = i + (act === 'up' ? -1 : 1); if (j < 0 || j >= sections.length) return;
       sections.splice(i, 1); sections.splice(j, 0, x);
-      sections.forEach(function (y, k) { y.sort = k; });
+      sections.forEach(function (y, n) { y.sort = n; });
       await save(Promise.all(sections.map(function (y) { return sb.from('sections').update({ sort: y.sort }).eq('id', y.id); })).then(function (rs) { return rs.find(function (r) { return r.error; }) || {}; }), 'Order saved.');
+    } else if (act === 'addcard') {
+      x.items.push({ photo: '', title: 'New card', text: 'A sentence or two about this.' }); await saveItems(x, 'Card added.');
+    } else if (act === 'i-nophoto') {
+      x.items[k].photo = ''; await saveItems(x, 'Photo removed.');
+    } else if (act === 'i-del') {
+      if (!armed(b, 'Tap to delete')) return;
+      x.items.splice(k, 1); await saveItems(x, 'Deleted.');
+    } else if (act === 'i-left' || act === 'i-right') {
+      var m = k + (act === 'i-left' ? -1 : 1); if (m < 0 || m >= x.items.length) return;
+      var it = x.items.splice(k, 1)[0]; x.items.splice(m, 0, it); await saveItems(x, 'Moved.');
     }
     renderSections();
   });
   $('eAddSec').addEventListener('click', async function () {
-    var row = { id: uuid(), label: 'New section', heading: 'Your heading here', body: 'Tell the story here.', photo_url: '', status: 'draft', sort: sections.length ? Math.max.apply(null, sections.map(function (y) { return y.sort || 0; })) + 1 : 0 };
+    var L = await pickLayout(null); if (!L) return;
+    var row = Object.assign({ id: uuid(), photo_url: '', status: 'draft', layout: L, items: L === 'cards' ? sampleCards() : [],
+      sort: sections.length ? Math.max.apply(null, sections.map(function (y) { return y.sort || 0; })) + 1 : 0 }, SAMPLE[L]);
     await save(sb.from('sections').insert(row));
     sections.push(row); renderSections();
     var h = secArea.querySelector('[data-sid="' + row.id + '"] [data-sf="heading"]');

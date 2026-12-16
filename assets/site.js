@@ -231,17 +231,44 @@
   }
 
   /* ---------- Sections added from edit mode ---------- */
-  // Each is a label, heading, story and optional photo. Drafts only reach the page in edit mode.
-  function sectionHTML(x, i) {
-    return '<section class="xsec' + (i % 2 ? ' alt' : '') + (x.photo_url ? '' : ' no-pic') + '" id="s-' + esc(String(x.id).slice(0, 8)) + '" data-sid="' + esc(x.id) + '"><div class="wrap">' +
-      '<div class="xs-copy"><span class="label eyebrow" data-sf="label">' + esc(x.label) + '</span>' +
+  // Each section has a label, heading, story and a layout. Cards and galleries also carry items
+  // ({ photo, title, text }). Drafts only reach the page in edit mode. With edit=true, empty parts
+  // still render so they can be typed into, and .xs-tools / .xs-itools slots are left for the editor.
+  var LAYOUTS = ['split', 'text', 'callout', 'cards', 'gallery'];
+  function sectionHTML(x, i, edit) {
+    var L = LAYOUTS.indexOf(x.layout) < 0 ? 'split' : x.layout;
+    var items = Array.isArray(x.items) ? x.items : [];
+    var tools = edit ? '<div class="xs-tools"></div>' : '';
+    var copy = '<span class="label eyebrow" data-sf="label">' + esc(x.label) + '</span>' +
       '<h2 class="h2" data-sf="heading">' + esc(x.heading) + '</h2>' +
-      '<div class="xs-body" data-sf="body">' + rich(x.body) + '</div></div>' +
-      (x.photo_url ? '<figure class="xs-pic"><img src="' + esc(x.photo_url) + '" alt="' + esc(x.heading) + '" loading="lazy"></figure>' : '') +
-      '</div></section>';
+      (edit || x.body ? '<div class="xs-body" data-sf="body">' + rich(x.body) + '</div>' : '');
+    var inner;
+    if (L === 'split') {
+      var pic = x.photo_url ? '<figure class="xs-pic"><img src="' + esc(x.photo_url) + '" alt="' + esc(x.heading) + '" loading="lazy"></figure>' : '';
+      inner = '<div class="xs-copy">' + copy + tools + '</div>' + pic;
+    } else if (L === 'callout') {
+      inner = '<div class="xs-copy">' + copy + '<div class="btns"><a class="btn red" href="tel:+1' + digits() + '">Call Casey</a><a class="btn line" href="sms:+1' + digits() + '">Text Casey</a></div>' + tools + '</div>';
+    } else if (L === 'cards') {
+      inner = '<div class="xs-copy">' + copy + tools + '</div><div class="xs-grid">' + items.map(function (it, k) {
+        var img = it.photo ? '<img src="' + esc(it.photo) + '" alt="' + esc(it.title || '') + '" loading="lazy">' : (edit ? '<div class="xs-ph">No photo</div>' : '');
+        return '<article class="xs-card' + (it.photo ? '' : ' no-pic') + '" data-ci="' + k + '">' + img + '<div class="xs-cbody">' +
+          (edit || it.title ? '<h3 data-cf="title">' + esc(it.title) + '</h3>' : '') +
+          (edit || it.text ? '<p data-cf="text">' + rich(it.text) + '</p>' : '') + (edit ? '<div class="xs-itools"></div>' : '') + '</div></article>';
+      }).join('') + '</div>';
+    } else if (L === 'gallery') {
+      inner = '<div class="xs-copy">' + copy + tools + '</div><div class="xs-gal">' + items.map(function (it, k) {
+        if (!it.photo && !edit) return '';
+        return '<figure class="xs-gi" data-ci="' + k + '">' + (it.photo ? '<img src="' + esc(it.photo) + '" alt="' + esc(it.title || '') + '" loading="lazy">' : '<div class="xs-ph">No photo</div>') +
+          (edit || it.title ? '<figcaption data-cf="title">' + esc(it.title) + '</figcaption>' : '') + (edit ? '<div class="xs-itools"></div>' : '') + '</figure>';
+      }).join('') + '</div>';
+    } else {
+      inner = '<div class="xs-copy">' + copy + tools + '</div>';
+    }
+    return '<section class="xsec xs-' + L + (i % 2 ? ' alt' : '') + (L === 'split' && !x.photo_url ? ' no-pic' : '') + (L === 'callout' ? ' on-dark' : '') +
+      '" id="s-' + esc(String(x.id).slice(0, 8)) + '" data-sid="' + esc(x.id) + '"><div class="wrap">' + inner + '</div></section>';
   }
   function renderSections(list) {
-    $('customSections').innerHTML = (list || []).map(sectionHTML).join('');
+    $('customSections').innerHTML = (list || []).map(function (x, i) { return sectionHTML(x, i); }).join('');
   }
 
   /* ---------- Reviews ---------- */
@@ -337,7 +364,7 @@
     state: state, esc: esc, rich: rich, money: money,
     renderMenu: renderMenu, renderEstimate: renderEstimate, buildEstimate: buildEstimate,
     initReel: initReel, slideHTML: slideHTML, applyText: applyText, renderPosts: renderPosts,
-    sectionHTML: sectionHTML, reviewHTML: reviewHTML,
+    sectionHTML: sectionHTML, reviewHTML: reviewHTML, digits: digits,
     currentSlide: function () { var c = document.querySelector('#reelTrack .reel-item.is-current'); var all = [].slice.call(document.querySelectorAll('#reelTrack .reel-item:not([data-copy])')); var id = c && c.getAttribute('data-id'); return Math.max(0, all.findIndex(function (f) { return f.getAttribute('data-id') === id; })); }
   };
 
