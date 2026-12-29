@@ -82,7 +82,7 @@
     var paint = function () {
       var idx = pos % count;
       frames.forEach(function (f, i) { f.classList.toggle('is-current', i === pos); f.classList.toggle('is-prev', i === pos - 1); f.classList.toggle('is-next', i === pos + 1); });
-      dots.forEach(function (d, i) { d.setAttribute('aria-selected', String(i === idx)); });
+      dots.forEach(function (d, i) { d.setAttribute('aria-pressed', String(i === idx)); });
       $('rcNow').textContent = idx + 1; $('rcAll').textContent = count;
       slides.forEach(function (s, i) { s.setAttribute('aria-hidden', String(i !== idx)); });
       frames.forEach(function (f, i) {
